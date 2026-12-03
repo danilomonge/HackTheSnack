@@ -161,3 +161,9 @@ The API and its database live in [HackTheSnackDB](https://github.com/danilomonge
 * API keys live only on the API's Render service or in your local environment; none are stored in this repository.
 * The browser only knows the public URL of the API, which allows cross-origin calls only from the GitHub Pages origin and localhost.
 * If the USDA key may have leaked, rotate it at USDA and update it on Render and in the repository secrets.
+
+---
+
+## License
+
+[MIT](LICENSE) © 2025-2026 Katja Greiffenhagen, Jana Danner, Emilio Ribelles and Danilo Monge
