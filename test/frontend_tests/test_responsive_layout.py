@@ -1,6 +1,5 @@
 """Phone layout: views fit narrow screens without changing the control structure."""
 
-import flet as ft
 import pytest
 
 from frontend.src.add_product_table.logic.data_builder import IngredientDataBuilder

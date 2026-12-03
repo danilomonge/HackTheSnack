@@ -1,5 +1,3 @@
-import sys
-import os
 
 
 from frontend.src.add_product_table.logic.percentage_adjuster import PercentageAdjuster

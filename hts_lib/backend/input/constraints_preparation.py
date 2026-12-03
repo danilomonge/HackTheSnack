@@ -1,4 +1,3 @@
-import sys
 
 
 def prepare_constraints_dict(input_dict):

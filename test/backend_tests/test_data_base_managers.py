@@ -131,7 +131,7 @@ def test_product_lookup_is_case_insensitive(api):
     ProductManager.create_product("Peanut Butter")
     assert ProductManager.find_product("  peanut butter ").status_code == 200
     assert ProductManager.find_product_id("peanut butter")["id"] == 1
-    with pytest.raises(Exception):
+    with pytest.raises(Exception, match="Failed to find the product: unknown"):
         ProductManager.find_product_id("unknown")
 
 

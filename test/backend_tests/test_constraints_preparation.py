@@ -1,5 +1,3 @@
-import sys
-import os
 
 from backend.input.constraints_preparation import prepare_constraints_dict
 

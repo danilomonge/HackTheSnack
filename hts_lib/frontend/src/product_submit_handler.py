@@ -4,7 +4,6 @@ import os
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, BASE_DIR)
 
-import flet as ft
 from frontend.src.add_product_table.logic.input_validator import InputValidator
 from frontend.src.add_product_table.logic.data_builder import IngredientDataBuilder
 from frontend.src.create_result_table.result_table_ui import RecipeResultUI
@@ -52,8 +51,7 @@ class ProductSubmitHandler:
         ):
             return None
 
-        # Extract product name and ingredient dictionary
-        product_name = (product_name_field.value or "").strip()
+        # Build the ingredient dictionary from the validated rows
         ingredient_dict = IngredientDataBuilder.build_data_from_rows(ingredient_rows)
         try:
             from backend.recipe_generator import RecipeGenerator

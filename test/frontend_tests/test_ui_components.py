@@ -1,16 +1,12 @@
-import sys
-import os
 import httpx
 
 
 from frontend.src.add_product_table.table_ui.product_table_ui import ProductTableUI
-from frontend.src.add_product_table.table_ui.ingredient_row_manager import IngredientRowManager
 from backend.data_base_manager.product_manager import ProductManager
 from frontend.src.product_action_handler import ProductActionHandler
 from frontend.src import product_action_handler
 
 
-import flet as ft
 
 class Page:
     def __init__(self):

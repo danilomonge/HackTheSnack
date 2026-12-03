@@ -1,9 +1,6 @@
-import sys
-import os
 
 
 
-from frontend.src.product_submit_handler import ProductSubmitHandler
 import frontend.src.product_submit_handler as handler_module
 
 import flet as ft
