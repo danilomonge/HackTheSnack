@@ -6,6 +6,14 @@ updates:
       interval: monthly
     labels:
       - dependencies
+    # Leave ranges such as scipy>=1.14.1,<2 alone while the new release already fits them:
+    # raising the floor (e.g. to scipy 1.18, which needs Python 3.12) would drop Python 3.11 support.
+    versioning-strategy: increase-if-necessary
+    ignore:
+      # Flet 0.x minors and 1.x break the UI API (e.g. ft.ElevatedButton is gone in 1.x) and must move
+      # together with the flet/Flutter pins of the web build in .github/workflows/deploy.yml.
+      - dependency-name: flet
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: github-actions
     directory: /
