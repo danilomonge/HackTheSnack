@@ -6,8 +6,9 @@ updates:
       interval: monthly
     labels:
       - dependencies
-    # Leave ranges such as scipy>=1.14.1,<2 alone while the new release already fits them:
-    # raising the floor (e.g. to scipy 1.18, which needs Python 3.12) would drop Python 3.11 support.
+    # Dependabot resolves against the Python in .python-version (3.11), so it does not propose
+    # releases that need a newer Python (scipy 1.18 and numpy 2.5 need 3.12). It also leaves
+    # ranges such as scipy>=1.14.1,<2 alone while the new release already fits them.
     versioning-strategy: increase-if-necessary
     ignore:
       # Flet 0.x minors and 1.x break the UI API (e.g. ft.ElevatedButton is gone in 1.x) and must move
