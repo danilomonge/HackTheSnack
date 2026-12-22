@@ -12,7 +12,7 @@ Team project at the University of Tübingen by Katja Greiffenhagen, Jana Danner,
 
 | Page | What it does |
 |---|---|
-| **Recipe Generator** | Enter ingredients from most to least used. Fill in the percentages you know and leave the others empty. *Submit Product* estimates the unknown shares (mean ± variation) and draws a pie chart. The 🔍 icon shows USDA nutrition facts; German names are machine-translated with the free MyMemory API (no key, account or card). *Save* stores the recipe. *Search* loads the ingredients of a saved product. |
+| **Recipe Generator** | Enter ingredients from most to least used. Fill in the percentages you know and leave the others empty. *Submit Product* estimates the unknown shares (mean ± variation) and draws a pie chart. The 🔍 icon shows USDA nutrition facts; German names are translated by a built-in glossary; only unusual ones go to the free MyMemory API (no key, account or card). *Save* stores the recipe. *Search* loads the ingredients of a saved product. |
 | **My Recipes** | Every saved product. Click a card to see its ingredients per 100 g. A version picker appears when the recipe was saved more than once. |
 | **Statistics** | How the estimated share of each ingredient changed across saved versions of a product, or how one ingredient is used across all products. |
 | **About us** | The team and the project. |
@@ -27,7 +27,7 @@ Food labels in the EU list ingredients in descending order of weight, and only s
 * each ingredient is at least as large as the next one,
 * the printed percentages are fixed.
 
-`backend/algorithm` samples uniformly from that polytope with **slice sampling**, a Markov chain Monte Carlo method. A linear program finds the starting point (SciPy's `linprog` on the desktop; in the browser, where SciPy is not available, an equivalent NumPy barrier method); random directions are restricted to the null space of the equality constraints. The mean of the samples is the estimate and twice the standard deviation is the "variation". Simple cases, like a single unknown or all values given, are solved exactly without sampling (`backend/algorithm_skipper.py`). The derivation is in [`notebooks/MakerSpace.ipynb`](notebooks/MakerSpace.ipynb).
+`backend/algorithm` samples uniformly from that polytope with **hit-and-run slice sampling**, a Markov chain Monte Carlo method that needs only NumPy: from the current recipe it takes a random direction that keeps the sum and jumps to a uniform point of the segment that stays valid. Many chains run side by side, their directions adapt to the shape of the polytope, and the random seed comes from the label, so the same input always gives the same numbers. The mean of the samples is the estimate and twice the standard deviation is the "variation". Shares the label forces (for example between two equal printed values) are detected and reported without variation, and simple cases, like a single unknown, are solved directly (`backend/algorithm_skipper.py`). The idea is derived in [`notebooks/MakerSpace.ipynb`](notebooks/MakerSpace.ipynb) (its first, simpler version of the sampler).
 
 ---
 
@@ -72,7 +72,8 @@ HackTheSnack/
 │   │   ├── navbar.py, styles.py
 │   └── backend/
 │       ├── recipe_generator.py     # chooses the exact solution or MCMC
-│       ├── algorithm/              # constraints + slice sampling
+│       ├── algorithm/              # slice sampling of the valid recipes
+│       ├── glossary.py             # offline German → English ingredient names
 │       ├── data_base_manager/      # HackTheSnackDB REST client
 │       ├── nutrition_service.py    # USDA + translation calls for desktop runs (the web uses the API)
 │       └── translation.py          # API responses -> UI data
@@ -121,7 +122,7 @@ By default the app talks to the **production API** configured in `runtime-config
 USER_MANAGEMENT_BASE_URL=http://localhost:8087/user-management python main.py
 ```
 
-Nutrition facts on the desktop need `USDA_API_KEY` (free at https://fdc.nal.usda.gov/api-key-signup). Translation needs nothing: it uses the free [MyMemory](https://mymemory.translated.net/doc/spec.php) API (no key, account or card; 5,000 characters a day per IP, 50,000 with `MYMEMORY_EMAIL`). In the web build every browser calls MyMemory with its own daily quota. Export the USDA key in your shell; keys are never committed to this repository.
+Nutrition facts on the desktop need `USDA_API_KEY` (free at https://fdc.nal.usda.gov/api-key-signup); it is the only key in the project. Translation needs nothing: common ingredient names come from a built-in German → English glossary (`backend/glossary.py`, offline), and only other names go to the free [MyMemory](https://mymemory.translated.net/doc/spec.php) API (no key, account or card; 5,000 characters a day per IP, 50,000 with `MYMEMORY_EMAIL`). In the web build every browser calls MyMemory with its own daily quota. Export the USDA key in your shell; keys are never committed to this repository.
 
 ### Test
 

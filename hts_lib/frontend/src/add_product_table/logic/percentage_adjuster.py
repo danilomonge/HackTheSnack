@@ -31,8 +31,9 @@ class PercentageAdjuster:
             rows = input_data.get("rows") or []
             current_row = input_data.get("row")
 
+        was_empty = not (input_field.value or "").strip()
         try:
-            current_value = float(input_field.value) #type: ignore (caught below)
+            current_value = 0.0 if was_empty else float(input_field.value) #type: ignore (caught below)
             updated_value = InputValidator.clamp_percentage_value(
                 rows,
                 current_row,
@@ -41,7 +42,8 @@ class PercentageAdjuster:
         except:
             updated_value = 0.0
 
-        new_value_str = f"{updated_value:.2f}"
+        # An empty field stays empty (= unknown) instead of turning into 0.00.
+        new_value_str = "" if was_empty and updated_value <= 0.0 else f"{updated_value:.2f}"
         input_field.value = new_value_str
         input_field.data["last_valid"][0] = new_value_str #type: ignore
         input_field.update()

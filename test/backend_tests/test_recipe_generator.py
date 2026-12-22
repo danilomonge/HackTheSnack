@@ -176,14 +176,15 @@ def test_solve_with_mcmc():
     expected_output = {
         "Water": {"mean": 22.7, "variation": 0.0},
         "Butter": {"mean": 22.0, "variation": 0.0},
-        "Salt": {"mean": 22.0, "variation": 0.0},
+        # Only Salt and Milk are open: together 22.55 %, Salt at most 22 % (Butter).
+        "Salt": {"mean": approx(19.78, abs=0.15), "variation": approx(2.57, abs=0.15)},
         "Sugar": {"mean": 5.55, "variation": 0.0},
         "Flour": {"mean": 5.55, "variation": 0.0},
         "Yeast": {"mean": 5.55, "variation": 0.0},
         "Pepper": {"mean": 5.55, "variation": 0.0},
         "Oil": {"mean": 5.55, "variation": 0.0},
         "Vinegar": {"mean": 5.0, "variation": 0.0},
-        "Milk": {"mean": 0.55, "variation": 0.0},
+        "Milk": {"mean": approx(2.77, abs=0.15), "variation": approx(2.57, abs=0.15)},
     }
     
     assert result == expected_output

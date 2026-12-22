@@ -17,6 +17,12 @@ class AlgorithmSkipper:
         if AlgorithmSkipper.has_only_one_ingredient(ingredient_input):
             return AlgorithmSkipper.solve_single_ingredient_case(ingredient_input)
 
+        # Printed values that break the label order have no recipe: no shortcut,
+        # the estimator reports them as impossible.
+        known = [value for value in ingredient_input.values() if value is not None]
+        if any(upper < lower for upper, lower in zip(known, known[1:])):
+            return None
+
         # Skip if there's exactly one missing ingredient and return the dict with the missing value calculated directly
         if AlgorithmSkipper.has_exactly_one_missing(ingredient_input):
             return AlgorithmSkipper.solve_one_missing_directly(ingredient_input)

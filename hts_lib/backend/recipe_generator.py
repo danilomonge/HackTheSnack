@@ -1,7 +1,6 @@
 import numpy as np
 
 from .input.constraints_preparation import prepare_constraints_dict
-from .algorithm.constraints import Constraints
 from .algorithm_skipper import AlgorithmSkipper
 
 
@@ -38,8 +37,7 @@ class RecipeGenerator:
     ) -> dict[str, dict[str, float]] | None:
         """
         Builds a deterministic, order-preserving approximation. Last-resort
-        safety net used only if sampling raises unexpectedly (the sampler runs
-        in the browser too: without SciPy it finds its start with NumPy).
+        safety net used only if sampling raises unexpectedly.
         """
         items = list(ingredient_input.items())
         values = [value for _, value in items]
@@ -131,28 +129,21 @@ class RecipeGenerator:
         ingredient_input: dict[str, float | None],
     ) -> dict[str, dict[str, float]] | None:
         """
-        Builds the constraint system and runs the MCMC algorithm
-        to sample valid combinations when multiple values are unknown.
+        Samples every recipe that is consistent with the label (see
+        ``algorithm/computation.py``) when multiple values are unknown.
+        Returns None if no recipe satisfies the label.
         """
         try:
             from .algorithm.computation import Computation
-            num_ingredients = len(ingredient_input)
-            fixed_values = prepare_constraints_dict(ingredient_input)
 
-            A, a = Constraints.build_inequality_constraints(num_ingredients)
-            B, b = Constraints.build_equality_constraints(fixed_values, num_ingredients)
-
-            mean_result, std_dev_result = Computation.compute_result(
-                A, a, B, b, num_iter=int(5e4), thinning=int(1e3)
+            estimate = Computation.estimate(
+                prepare_constraints_dict(ingredient_input), len(ingredient_input)
             )
-
-            if mean_result is None or std_dev_result is None:
-                print("⚠️ MCMC failed or returned no valid samples.")
+            if estimate is None:
+                print("⚠️ No recipe satisfies these values.")
                 return None
 
-            return RecipeGenerator.build_output_dict(
-                ingredient_input, mean_result, std_dev_result
-            )
+            return RecipeGenerator.build_output_dict(ingredient_input, *estimate)
         except Exception as ex:
             print(f"⚠️ Sampling failed ({ex}). Using deterministic fallback.")
             return RecipeGenerator.solve_with_fallback(ingredient_input)

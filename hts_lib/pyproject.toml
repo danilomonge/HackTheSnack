@@ -11,11 +11,8 @@ authors = [
 ]
 # Packages bundled into the app (also into the browser build, so keep it lean).
 # numpy matches the version Pyodide ships for the Flet web build.
-# SciPy is deliberately not bundled: its Pyodide wheel needs a BLAS library
-# that `flet build web` does not package, so it cannot be imported in the
-# browser (and added ~45 MB). The estimator then finds its starting point with
-# NumPy (backend/algorithm/computation.py). Desktop runs use SciPy from
-# requirements-dev.txt / environment.yaml.
+# NumPy is all the estimator needs (backend/algorithm/computation.py), so the
+# browser and the desktop compute exactly the same.
 dependencies = [
   "flet==0.28.3",
   "numpy==2.0.2",

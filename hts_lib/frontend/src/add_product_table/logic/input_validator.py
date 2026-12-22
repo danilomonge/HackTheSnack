@@ -188,8 +188,10 @@ class InputValidator:
                 current_row = control_data.get("row")
 
             try:
-                numeric_value = float(control.value)
-                numeric_value = cls.clamp_percentage_value(rows, current_row, numeric_value)
+                typed_value = float(control.value)
+                numeric_value = cls.clamp_percentage_value(rows, current_row, typed_value)
+                # Say why a typed value changed instead of replacing it silently.
+                control.helper_text = f"Max. {numeric_value:g}% here" if typed_value > numeric_value else None
                 if "." in control.value:
                     control.value = f"{numeric_value:.2f}".rstrip("0").rstrip(".")
                 else:
@@ -286,15 +288,47 @@ class InputValidator:
         percentages: list[float], message_text: ft.Text, page: ft.Page
     ) -> bool:
         """
-        Checks that lower rows do not have higher percentages than the rows above them,
-        unless the one above is 0.00%.
+        Checks that lower rows do not have higher percentages than the filled rows
+        above them (0.00% means empty, also across several empty rows).
         """
-        for i in range(len(percentages) - 1):
-            if percentages[i] != 0.0 and percentages[i] < percentages[i + 1]:
+        ceiling = 100.0
+        for value in percentages:
+            if value <= 0.0:
+                continue
+            if value > ceiling:
                 message_text.value = "⚠️ Ingredient percentages must be in descending order. Please check your inputs again."
                 message_text.color = Styles.RED_COLOR
                 page.update()
                 return False
+            ceiling = value
+        return True
+
+    @staticmethod
+    def _check_total_can_reach_100(
+        percentages: list[float], message_text: ft.Text, page: ft.Page
+    ) -> bool:
+        """
+        Checks that the empty rows can still fill the recipe up to 100%: each one
+        is at most as large as the filled row above it.
+        """
+        if all(p > 0.0 for p in percentages):
+            return True  # _check_total_if_filled explains this case
+
+        ceiling, largest_total = 100.0, 0.0
+        for value in percentages:
+            if value > 0.0:
+                ceiling = value
+            largest_total += ceiling
+
+        # The tolerance covers rounded shares such as 33.33% three times.
+        if largest_total < 99.95:
+            message_text.value = (
+                f"⚠️ These values can add up to {largest_total:.2f}% at most, not 100%, because no "
+                "ingredient may be larger than the one above it. Please check your inputs."
+            )
+            message_text.color = Styles.RED_COLOR
+            page.update()
+            return False
         return True
 
     @staticmethod
@@ -363,17 +397,13 @@ class InputValidator:
         for i in range(len(rows)):
             perc_field = rows[i].content.controls[1].content.controls[1]  # type: ignore
 
-            if perc_field.value.strip():
+            if InputValidator._parse_percentage(perc_field.value) > 0.0:
                 continue
 
             for j in range(i + 1, len(rows)):
                 next_field = rows[j].content.controls[1].content.controls[1]  # type: ignore
-                try:
-                    next_value = float(next_field.value)
-                except:
-                    next_value = 0.0
-
-                if next_field.value.strip():
+                next_value = InputValidator._parse_percentage(next_field.value)
+                if next_value > 0.0:
                     total_needed_space += next_value
                     break
 
@@ -399,16 +429,10 @@ class InputValidator:
 
         for row in rows:
             perc_field = row.content.controls[1].content.controls[1]  # type: ignore
-            value_str = perc_field.value.strip()
-
-            if not value_str:
+            value = InputValidator._parse_percentage(perc_field.value)
+            if value <= 0.0:  # empty or 0% = unknown
                 has_empty = True
                 continue
-
-            try:
-                value = float(value_str)
-            except:
-                value = 0.0
 
             total += value
 
@@ -490,6 +514,7 @@ class InputValidator:
             lambda: InputValidator._check_total_if_filled(percentages, total, message_text, page),
             lambda: InputValidator._check_remaining_space_is_enough(ingredient_rows, message_text, page),
             lambda: InputValidator._check_no_empty_if_total_is_100(ingredient_rows, message_text, page),
+            lambda: InputValidator._check_total_can_reach_100(percentages, message_text, page),
             lambda: InputValidator._check_duplicate_ingredient_names(ingredient_rows, message_text, page),
         ]
 
