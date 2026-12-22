@@ -146,8 +146,6 @@ class StatisticsView:
             ingredient_data, dates = self._parse_only_ingredient_data(data)
         # Get all unique dates and a mapping from date to x-axis position
         all_dates, date_to_x = self._get_all_dates_and_mapping(dates)
-        # Fill in missing dates with zeros for each ingredient
-        self._fill_missing_dates_with_zeros(ingredient_data, all_dates)
         # Get a color palette for the lines
         color_palette = self._get_color_palette()
         # Create line data for the chart
@@ -159,7 +157,7 @@ class StatisticsView:
         # Create the legend (the ingredient names with colors) for the chart
         legend = self._create_legend(ingredient_data, color_palette)
         # Create the line chart with the prepared data
-        chart = self._create_chart(lines, x_labels, y_labels)
+        chart = self._create_chart(lines, x_labels, y_labels, max_x=len(all_dates) + 1)
         # Return a Column containing the legend and the chart
         return ft.Column(controls=[legend, chart])
 
@@ -253,23 +251,9 @@ class StatisticsView:
             all_dates,
             key=lambda d: datetime.fromisoformat(d)
         )
-        # Map each date to its x-axis position from 1 because 0 is reserved for the initial zero point
+        # Saved versions are numbered from 1
         date_to_x = {date: idx + 1 for idx, date in enumerate(all_dates)}
         return all_dates, date_to_x
-
-    def _fill_missing_dates_with_zeros(self, ingredient_data, all_dates):
-        """
-        Fills in missing dates for each ingredient with a zero percentage.
-        Inserts an initial zero point for each ingredient and appends missing dates with a percentage of 0.0.
-        """
-        for ingredient in ingredient_data:
-            # Insert an initial zero point for each ingredient so that the chart looks cleaner
-            ingredient_data[ingredient].insert(0, ("0000-00-00T00:00:00.000+00:00", 0.0))
-            existing_dates = {date for date, _ in ingredient_data[ingredient]}
-            for missing_date in all_dates:
-                # If the date is not already in the ingredient's records, append it with a percentage of 0.0
-                if missing_date not in existing_dates:
-                    ingredient_data[ingredient].append((missing_date, 0.0))
 
     def _get_color_palette(self):
         """
@@ -311,32 +295,14 @@ class StatisticsView:
 
         # Iterate over each ingredient and its records to create line data points
         for idx, (ingredient, records) in enumerate(ingredient_data.items()):
-            # Sort the records by date
-            sorted_points = sorted(records, key=lambda r: r[0])
-            
-            # Check if ingredient was in first recipe (earliest date in all data)
-            first_date_in_all = min(date_to_x, key=lambda d: datetime.fromisoformat(d))
-            appeared_in_first_recipe = any(
-                date == first_date_in_all and y > 0.0 for date, y in sorted_points
-            )
-            
-            points = []
-
-            # Add filler point only if ingredient was in first recipe
-            if appeared_in_first_recipe:
-                points.append(ft.LineChartDataPoint(x=0, y=0.0))
-
-            # Add real data points starting from when ingredient first appeared
-            for date, y in sorted_points:
-                if y > 0.0:
-                    points.append(ft.LineChartDataPoint(x=date_to_x[date], y=y))
-
+            # One point per saved version that contains the ingredient, nothing else.
+            points = [
+                ft.LineChartDataPoint(x=date_to_x[date], y=y)
+                for date, y in sorted(records, key=lambda r: r[0])
+                if y > 0.0
+            ]
             if not points:
                 continue
-
-            # Add an additional point to ensure the line extends to the right and the chart looks better
-            last_point = points[-1]
-            points.append(ft.LineChartDataPoint(x=last_point.x + 1, y=last_point.y))
 
             # Join the points into a line with the specified color and stroke width
             lines.append(
@@ -344,6 +310,7 @@ class StatisticsView:
                     data_points=points,
                     stroke_width=4,
                     curved=False,
+                    point=True,  # a single saved version is still visible
                     color=color_palette[idx % len(color_palette)],
                 )
             )
@@ -357,13 +324,13 @@ class StatisticsView:
             ft.ChartAxisLabel(
                 label=ft.Container(
                     content=(
-                        ft.Text(f"{i}", color=Styles.TEXT_COLOR) if i > 0 else ft.Text("")
+                        ft.Text(f"{i}", color=Styles.TEXT_COLOR) if 0 < i <= total_dates else ft.Text("")
                     ),
                     padding=ft.padding.only(top=10),
                 ),
                 value=i,
             )
-            for i in range(total_dates + 1)
+            for i in range(total_dates + 2)
         ]
 
     def _create_y_labels(self):
@@ -411,7 +378,7 @@ class StatisticsView:
             content=ft.Row(controls=items, wrap=True), padding=ft.padding.only(left=10, bottom=10)
         )
 
-    def _create_chart(self, lines, x_labels, y_labels):
+    def _create_chart(self, lines, x_labels, y_labels, max_x):
         """
         Creates the final LineChart with the provided labels, grid lines, and styling
         """
@@ -443,6 +410,8 @@ class StatisticsView:
                 ),
                 title_size=20,
             ),
+            min_x=0,
+            max_x=max_x,
             min_y=0,
             max_y=100,
             horizontal_grid_lines=ft.ChartGridLines(

@@ -77,3 +77,12 @@ def test_load_dropdown_data_reports_offline_database(monkeypatch):
     monkeypatch.setattr(Translation, "collect_product_dict", staticmethod(offline))
     view.load_dropdown_data()
     assert "offline" in view.status_text.value.lower()
+
+
+def test_lines_contain_only_saved_versions():
+    view = StatisticsView(Page())  # type: ignore[arg-type]
+    chart = view.build_ingredient_line_chart(RESULTS).controls[1]
+    peanuts, salt = ([(p.x, p.y) for p in line.data_points] for line in chart.data_series)
+    assert peanuts == [(1, 85.7), (2, 73.0)]  # no point at zero, none after the last version
+    assert salt == [(1, 14.3)]
+    assert (chart.min_x, chart.max_x) == (0, 3)
