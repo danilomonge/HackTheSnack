@@ -1,14 +1,16 @@
-"""Built-in German → English names of common food-label ingredients.
+"""Built-in German → English names of food-label ingredients.
 
-The nutrition dialog looks a name up here first, so most lookups need no
-translation service at all: they are instant, work offline and use no quota.
-Only names missing here are sent to the free MyMemory API.
+The nutrition dialog translates with this list only: it is instant, works
+offline and depends on no translation service. Names missing here are looked up
+as typed (add them below as they come up).
 
 The English values are the plain names branded USDA foods carry, because the
 nutrition lookup accepts exact name matches only.
 """
 
 from __future__ import annotations
+
+import re
 
 GERMAN_TO_ENGLISH: dict[str, str] = {
     # sugars and sweeteners
@@ -314,6 +316,95 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "trinkwasser": "water",
     "kaffee": "coffee",
     "tee": "tea",
+    # more label wording
+    "raffinierter zucker": "sugar",
+    "kristallzucker": "sugar",
+    "raffinadezucker": "sugar",
+    "karamellzuckersirup": "caramel syrup",
+    "glukose-fruktosesirup": "high fructose corn syrup",
+    "fruktose-glukose-sirup": "high fructose corn syrup",
+    "süßstoff": "sweetener",
+    "sucralose": "sucralose",
+    "aspartam": "aspartame",
+    "sorbit": "sorbitol",
+    "xylit": "xylitol",
+    "erythrit": "erythritol",
+    "weizenmehl type 405": "wheat flour",
+    "dinkelvollkornmehl": "whole spelt flour",
+    "roggenvollkornmehl": "whole rye flour",
+    "kokosmehl": "coconut flour",
+    "kichererbsenmehl": "chickpea flour",
+    "erbsenprotein": "pea protein",
+    "sojaprotein": "soy protein",
+    "sojaeiweiß": "soy protein",
+    "weizenprotein": "wheat protein",
+    "haferdrink": "oat milk",
+    "sojadrink": "soy milk",
+    "kondensmilch": "condensed milk",
+    "kefir": "kefir",
+    "ziegenmilch": "goat milk",
+    "mascarpone": "mascarpone",
+    "ricotta": "ricotta cheese",
+    "feta": "feta cheese",
+    "gouda": "gouda cheese",
+    "rapsfett": "canola oil",
+    "sonnenblumenfett": "sunflower oil",
+    "sesamöl": "sesame oil",
+    "erdnussöl": "peanut oil",
+    "rindertalg": "beef tallow",
+    "flohsamenschalen": "psyllium husk",
+    "inulin": "inulin",
+    "cellulose": "cellulose",
+    "natriumcarbonat": "sodium carbonate",
+    "kaliumcarbonat": "potassium carbonate",
+    "calciumcarbonat": "calcium carbonate",
+    "kaliumchlorid": "potassium chloride",
+    "mononatriumglutamat": "monosodium glutamate",
+    "koffein": "caffeine",
+    "kohlensäure": "carbonated water",
+    "apfelsäure": "malic acid",
+    "weinsäure": "tartaric acid",
+    "phosphorsäure": "phosphoric acid",
+    "natriumbenzoat": "sodium benzoate",
+    "sorbinsäure": "sorbic acid",
+    "tocopherol": "vitamin e",
+    "riboflavin": "riboflavin",
+    "niacin": "niacin",
+    "folsäure": "folic acid",
+    "eisen": "iron",
+    "süßholz": "licorice",
+    "lakritz": "licorice",
+    "zucchini": "zucchini",
+    "aubergine": "eggplant",
+    "rote bete": "beets",
+    "kürbis": "pumpkin",
+    "süßkartoffeln": "sweet potatoes",
+    "weißkohl": "cabbage",
+    "rotkohl": "red cabbage",
+    "sauerkraut": "sauerkraut",
+    "kapern": "capers",
+    "chili": "chili pepper",
+    "koriander": "coriander",
+    "kreuzkümmel": "cumin",
+    "kümmel": "caraway seed",
+    "nelken": "cloves",
+    "kardamom": "cardamom",
+    "lorbeerblätter": "bay leaves",
+    "minze": "mint",
+    "limette": "lime",
+    "limettensaft": "lime juice",
+    "kiwi": "kiwi",
+    "wassermelone": "watermelon",
+    "schwarze johannisbeeren": "black currants",
+    "brombeeren": "blackberries",
+    "holunderbeeren": "elderberries",
+    "rindergelatine": "beef gelatin",
+    "schweinegelatine": "pork gelatin",
+    "garnelen": "shrimp",
+    "sardellen": "anchovies",
+    "rotwein": "red wine",
+    "weißwein": "white wine",
+    "bier": "beer",
 }
 
 _ENGLISH_NAMES = frozenset(GERMAN_TO_ENGLISH.values())
@@ -321,12 +412,14 @@ _ENGLISH_NAMES = frozenset(GERMAN_TO_ENGLISH.values())
 
 def lookup(name: str) -> str | None:
     """
-    The English name of a common ingredient, or None if it is not in the glossary.
+    The English name of an ingredient, or None if it is not in the glossary.
 
-    Case and surplus spaces are ignored; a name that is already one of the
+    Case, surplus spaces, amounts and bracketed notes are ignored; a name that is already one of the
     English names is returned as it is (no translation needed).
     """
-    key = " ".join((name or "").split()).lower()
+    # Labels add amounts or explanations: "Kakaomasse (30%)", "Salz*".
+    plain = re.sub(r"\([^)]*\)|\d+([.,]\d+)?\s*%|\*", " ", name or "")
+    key = " ".join(plain.split()).lower()
     if key in GERMAN_TO_ENGLISH:
         return GERMAN_TO_ENGLISH[key]
     return key if key in _ENGLISH_NAMES else None

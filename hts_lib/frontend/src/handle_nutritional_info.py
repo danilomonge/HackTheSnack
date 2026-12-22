@@ -4,13 +4,11 @@ Where the data comes from:
 
 * **Web build** (GitHub Pages / Pyodide): ``nutrition_proxy_url`` from
   ``assets/runtime-config.json``, i.e. the HackTheSnackDB API, which serves
-  ``/api/nutrition`` and ``/api/translate``. The browser never sees the
-  USDA key. Names are translated by the free MyMemory API (no key), called
-  from the browser with each user's own daily quota; ``/api/translate`` is
-  the fallback.
-* **Desktop run**: USDA directly with ``USDA_API_KEY`` from the environment,
-  and MyMemory for translation (``MYMEMORY_EMAIL`` optionally raises its daily
-  limit).
+  ``/api/nutrition``. The browser never sees the USDA key.
+* **Desktop run**: USDA directly with ``USDA_API_KEY`` from the environment.
+
+German ingredient names are translated by the built-in glossary
+(``backend/glossary.py``), offline.
 """
 
 import os
@@ -35,20 +33,6 @@ def _proxy_endpoint(proxy_url: str, route_name: str) -> str:
     if proxy_url.endswith(f"/api/{route_name}"):
         return proxy_url
     return f"{proxy_url}/api/{route_name}"
-
-
-def _translate_via_proxy(text: str, page: ft.Page | None = None) -> str:
-    proxy_url = get_nutrition_proxy_url(page)
-    if not proxy_url:
-        return text
-
-    response = httpx.post(
-        _proxy_endpoint(proxy_url, "translate"),
-        json={"text": text, "source_lang": "DE", "target_lang": "EN"},
-        timeout=PROXY_TIMEOUT,
-    )
-    response.raise_for_status()
-    return response.json().get("text", text)
 
 
 def _get_nutrition_via_proxy(page: ft.Page | None, ingredient_name: str):
@@ -79,27 +63,12 @@ def _get_nutrition_via_proxy(page: ft.Page | None, ingredient_name: str):
     }
 
 
-def translate_to_english(text: str, page: ft.Page | None = None) -> str:
+def translate_to_english(text: str) -> str:
     """
-    Translates an ingredient name from German to English (unchanged if
-    translation is unavailable). Common ingredients come from the built-in
-    glossary; only other names are sent to MyMemory.
+    The English name of a common German ingredient (built-in glossary). Other
+    names are returned unchanged, so English input works as typed.
     """
-    known = glossary.lookup(text)
-    if known:
-        return known
-    if IS_WEB:
-        # MyMemory's free quota is per IP: the browser has its own, while the API's
-        # server IP is shared and often used up, so the API is only the fallback.
-        try:
-            return nutrition_service.translate(text)
-        except Exception:
-            pass
-        try:
-            return _translate_via_proxy(text, page)
-        except Exception:
-            return text
-    return nutrition_service.translate(text, email=os.environ.get("MYMEMORY_EMAIL"))
+    return glossary.lookup(text) or text
 
 
 def get_nutrition_usda(ingredient_name: str, page: ft.Page | None = None):
@@ -153,10 +122,7 @@ class NutritionalInfoHandler:
         self.dialog.open = True
         self.page.update()
 
-        try:
-            translated = translate_to_english(ingredient_name, self.page)
-        except Exception:
-            translated = ingredient_name
+        translated = translate_to_english(ingredient_name)
 
         data, failure = None, None
         try:
@@ -176,6 +142,7 @@ class NutritionalInfoHandler:
             else:
                 self.dialog.content = ft.Text(
                     f"😕 Sorry, we couldn't find any information for '{ingredient_name}'."
+                    + ("" if glossary.lookup(ingredient_name) else " If it is not an English name, try the English one.")
                 )
         else:
             self._render_nutrition_result(ingredient_name, amount, data)

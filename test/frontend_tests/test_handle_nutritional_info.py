@@ -1,7 +1,7 @@
-"""Tests of the nutrition lookup and translation.
+"""Tests of the nutrition lookup and ingredient translation.
 
 The unit tests mock HTTP, so they need no network and no API keys.
-The live tests at the bottom run only when LIVE_USDA_API_KEY / LIVE_MYMEMORY are set.
+The live tests at the bottom run only when LIVE_USDA_API_KEY is set.
 """
 
 import os
@@ -114,54 +114,21 @@ def test_lookup_usda_without_key_returns_none(monkeypatch):
     assert nutrition_service.lookup_usda("sugar", None) is None
 
 
-# ------------------------------------------------------------------ MyMemory
-
-def test_translate_blank_text_returns_input(monkeypatch):
-    monkeypatch.setattr(nutrition_service.httpx, "get", lambda *a, **k: pytest.fail("no request expected"))
-    assert nutrition_service.translate("  ") == "  "
-
-
-def mymemory_answer(text, status=200, quota_finished=False):
-    return {"responseData": {"translatedText": text}, "responseStatus": status, "quotaFinished": quota_finished}
-
-
-def test_translate_uses_mymemory_with_ingredient_context(monkeypatch):
-    captured = {}
-
-    def fake_get(url, params=None, timeout=None):
-        captured.update(url=url, params=params)
-        return FakeResponse(mymemory_answer("Ingredient: skimmed milk powder"))
-
-    monkeypatch.setattr(nutrition_service.httpx, "get", fake_get)
-    assert nutrition_service.translate("Magermilchpulver") == "skimmed milk powder"
-    assert captured["url"] == nutrition_service.MYMEMORY_URL
-    assert captured["params"] == {"q": "Zutat: Magermilchpulver", "langpair": "de|en"}
-
-    nutrition_service.translate("Zucker", email="team@example.org")
-    assert captured["params"]["de"] == "team@example.org"
-
-
-def test_mymemory_quota_warning_raises(monkeypatch):
-    warning = mymemory_answer("MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS", 429, True)
-    monkeypatch.setattr(nutrition_service.httpx, "get", lambda *a, **k: FakeResponse(warning))
-    with pytest.raises(httpx.HTTPStatusError):
-        nutrition_service.translate("Zucker")
-
-
 # --------------------------------------------------------- UI module (desktop)
 
-def test_desktop_helpers_use_mymemory_and_the_usda_key(monkeypatch):
+def test_desktop_helpers_use_the_glossary_and_the_usda_key(monkeypatch):
     monkeypatch.setattr(nutrition_ui, "IS_WEB", False)
     monkeypatch.setenv("USDA_API_KEY", "usda-key")
+    requested = []
 
     def fake_get(url, params=None, timeout=None):
-        if url == nutrition_service.MYMEMORY_URL:
-            return FakeResponse(mymemory_answer("Ingredient: sugar"))
+        requested.append(url)
         return FakeResponse(USDA_SUGAR)
 
     monkeypatch.setattr(nutrition_service.httpx, "get", fake_get)
     assert nutrition_ui.translate_to_english("Zucker") == "sugar"
     assert nutrition_ui.get_nutrition_usda("sugar")["kcal"] == 375.0
+    assert requested == [nutrition_service.USDA_SEARCH_URL]
 
 
 # ------------------------------------------------------------ UI module (web)
@@ -183,30 +150,6 @@ def test_web_build_uses_the_proxy(monkeypatch):
     assert data["sodium"] == 39300.0 and data["fat"] == 0.0 and data["per"] == "100g"
 
 
-def test_web_translation_asks_mymemory_from_the_browser_first(monkeypatch):
-    monkeypatch.setattr(nutrition_ui, "IS_WEB", True)
-    monkeypatch.setattr(nutrition_ui, "get_nutrition_proxy_url", lambda page=None: "https://proxy.test")
-    monkeypatch.setattr(nutrition_ui.httpx, "post", lambda *a, **k: pytest.fail("API fallback not expected"))
-    monkeypatch.setattr(nutrition_ui.httpx, "get", lambda *a, **k: FakeResponse(mymemory_answer("Ingredient: sugar")))
-    assert nutrition_ui.translate_to_english("Flohsamenschalen") == "sugar"
-
-
-def test_web_translation_falls_back_to_the_api_when_the_browser_quota_is_used_up(monkeypatch):
-    monkeypatch.setattr(nutrition_ui, "IS_WEB", True)
-    monkeypatch.setattr(nutrition_ui, "get_nutrition_proxy_url", lambda page=None: "https://proxy.test")
-    monkeypatch.setattr(nutrition_ui.httpx, "get", lambda *a, **k: FakeResponse({}, status_code=429))
-    monkeypatch.setattr(nutrition_ui.httpx, "post", lambda *a, **k: FakeResponse({"text": "sugar"}))
-    assert nutrition_ui.translate_to_english("Flohsamenschalen") == "sugar"
-
-
-def test_web_translation_falls_back_to_input_when_everything_fails(monkeypatch):
-    monkeypatch.setattr(nutrition_ui, "IS_WEB", True)
-    monkeypatch.setattr(nutrition_ui, "get_nutrition_proxy_url", lambda page=None: "https://proxy.test")
-    monkeypatch.setattr(nutrition_ui.httpx, "post", lambda *a, **k: FakeResponse({}, status_code=502))
-    monkeypatch.setattr(nutrition_ui.httpx, "get", lambda *a, **k: FakeResponse({}, status_code=429))
-    assert nutrition_ui.translate_to_english("Flohsamenschalen") == "Flohsamenschalen"
-
-
 def test_web_without_proxy_returns_no_data(monkeypatch):
     monkeypatch.setattr(nutrition_ui, "IS_WEB", True)
     monkeypatch.setattr(nutrition_ui, "get_nutrition_proxy_url", lambda page=None: "")
@@ -216,9 +159,6 @@ def test_web_without_proxy_returns_no_data(monkeypatch):
 # ---------------------------------------------------------------- live APIs
 
 live_usda = pytest.mark.skipif(not os.getenv("LIVE_USDA_API_KEY"), reason="set LIVE_USDA_API_KEY to run")
-live_mymemory = pytest.mark.skipif(not os.getenv("LIVE_MYMEMORY"), reason="set LIVE_MYMEMORY=1 to run")
-
-
 @live_usda
 def test_live_usda_salt():
     data = nutrition_service.lookup_usda("salt", os.environ["LIVE_USDA_API_KEY"])
@@ -226,15 +166,10 @@ def test_live_usda_salt():
     assert abs(data["sodium"] - 39300) < 1000
 
 
-@live_mymemory
-def test_live_mymemory_translation():
-    assert nutrition_service.translate("Speisesalz").lower() == "table salt"
-
-
 # ------------------------------------------------------------------ glossary
 
-@pytest.mark.parametrize("name, english", [("Zucker", "sugar"), ("  Weiße   Schokolade ", "white chocolate"), ("Sugar", "sugar")])
-def test_common_ingredients_need_no_translation_service(monkeypatch, name, english):
+@pytest.mark.parametrize("name, english", [("Zucker", "sugar"), ("  Weiße   Schokolade ", "white chocolate"), ("Sugar", "sugar"), ("Kakaomasse (30%)", "chocolate liquor"), ("Salz*", "salt")])
+def test_common_ingredients_are_translated_offline(monkeypatch, name, english):
     monkeypatch.setattr(nutrition_service.httpx, "get", lambda *a, **k: pytest.fail("no request expected"))
     assert nutrition_ui.translate_to_english(name) == english
 
@@ -243,3 +178,7 @@ def test_glossary_keys_are_normalized():
     from backend import glossary
 
     assert all(key == " ".join(key.split()).lower() for key in glossary.GERMAN_TO_ENGLISH)
+
+
+def test_unknown_names_are_looked_up_as_typed():
+    assert nutrition_ui.translate_to_english("Dragon fruit") == "Dragon fruit"

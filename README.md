@@ -12,7 +12,7 @@ Team project at the University of Tübingen by Katja Greiffenhagen, Jana Danner,
 
 | Page | What it does |
 |---|---|
-| **Recipe Generator** | Enter ingredients from most to least used. Fill in the percentages you know and leave the others empty. *Submit Product* estimates the unknown shares (mean ± variation) and draws a pie chart. The 🔍 icon shows USDA nutrition facts; German names are translated by a built-in glossary; only unusual ones go to the free MyMemory API (no key, account or card). *Save* stores the recipe. *Search* loads the ingredients of a saved product. |
+| **Recipe Generator** | Enter ingredients from most to least used. Fill in the percentages you know and leave the others empty. *Submit Product* estimates the unknown shares (mean ± variation) and draws a pie chart. The 🔍 icon shows USDA nutrition facts; Common German names are translated by a built-in glossary (offline); USDA is the only external data service. *Save* stores the recipe. *Search* loads the ingredients of a saved product. |
 | **My Recipes** | Every saved product. Click a card to see its ingredients per 100 g. A version picker appears when the recipe was saved more than once. |
 | **Statistics** | How the estimated share of each ingredient changed across saved versions of a product, or how one ingredient is used across all products. |
 | **About us** | The team and the project. |
@@ -38,12 +38,12 @@ GitHub Pages ─ static Flet web app (Python running in the browser via Pyodide)
    │
    └─▶ HackTheSnackDB API (Spring Boot on Render) ─▶ PostgreSQL on Supabase
           products, ingredients, recipes, saved evaluations
-          + nutrition facts / translation ─▶ USDA FoodData Central, MyMemory
-            (the API keys stay on the server, never in the browser)
+          + nutrition facts ─▶ USDA FoodData Central
+            (the API key stays on the server, never in the browser)
           repo: https://github.com/danilomonge/HackTheSnackDB
 ```
 
-The app reads its backend URLs from [`hts_lib/assets/runtime-config.json`](hts_lib/assets/runtime-config.json). Both point at the API, which also serves `/api/nutrition` and `/api/translate`:
+The app reads its backend URLs from [`hts_lib/assets/runtime-config.json`](hts_lib/assets/runtime-config.json). Both point at the API, which also serves `/api/nutrition`:
 
 ```json
 {
@@ -75,7 +75,7 @@ HackTheSnack/
 │       ├── algorithm/              # slice sampling of the valid recipes
 │       ├── glossary.py             # offline German → English ingredient names
 │       ├── data_base_manager/      # HackTheSnackDB REST client
-│       ├── nutrition_service.py    # USDA + translation calls for desktop runs (the web uses the API)
+│       ├── nutrition_service.py    # USDA calls for desktop runs (the web uses the API)
 │       └── translation.py          # API responses -> UI data
 ├── test/                           # pytest suite (no network needed)
 ├── notebooks/MakerSpace.ipynb      # the algorithm, step by step
@@ -122,7 +122,7 @@ By default the app talks to the **production API** configured in `runtime-config
 USER_MANAGEMENT_BASE_URL=http://localhost:8087/user-management python main.py
 ```
 
-Nutrition facts on the desktop need `USDA_API_KEY` (free at https://fdc.nal.usda.gov/api-key-signup); it is the only key in the project. Translation needs nothing: common ingredient names come from a built-in German → English glossary (`backend/glossary.py`, offline), and only other names go to the free [MyMemory](https://mymemory.translated.net/doc/spec.php) API (no key, account or card; 5,000 characters a day per IP, 50,000 with `MYMEMORY_EMAIL`). In the web build every browser calls MyMemory with its own daily quota. Export the USDA key in your shell; keys are never committed to this repository.
+Nutrition facts on the desktop need `USDA_API_KEY` (free at https://fdc.nal.usda.gov/api-key-signup); it is the only key and the only external data service in the project. Common German ingredient names are translated by `backend/glossary.py` (offline); add missing ones there. Export the USDA key in your shell; keys are never committed to this repository.
 
 ### Test
 
@@ -130,7 +130,7 @@ Nutrition facts on the desktop need `USDA_API_KEY` (free at https://fdc.nal.usda
 pytest
 ```
 
-The suite covers the algorithm, input validation, the database client (against an in-memory fake API), the generator page and the statistics page. It needs no network or keys. Optional live tests run only when `LIVE_USDA_API_KEY` or `LIVE_MYMEMORY=1` are set; CI runs them on `main` with the USDA key kept as a repository secret.
+The suite covers the algorithm, input validation, the database client (against an in-memory fake API), the generator page and the statistics page. It needs no network or keys. An optional live test runs only when `LIVE_USDA_API_KEY` is set; CI runs them on `main` with the USDA key kept as a repository secret.
 
 ---
 
@@ -147,13 +147,13 @@ Optional repository **variables** (Settings → Secrets and variables → Action
 | Variable | Example |
 |---|---|
 | `USER_MANAGEMENT_URL` | `https://fakethesnackdb-api.onrender.com/user-management` |
-| `NUTRITION_PROXY_URL` | `https://fakethesnackdb-api.onrender.com/user-management` (base URL serving `/api/nutrition`, `/api/translate`) |
+| `NUTRITION_PROXY_URL` | `https://fakethesnackdb-api.onrender.com/user-management` (base URL serving `/api/nutrition`) |
 
 These URLs are public. **Never** put `USDA_API_KEY` into the web build: GitHub Pages serves everything to the browser.
 
 ### Database → Supabase
 
-The API and its database live in [HackTheSnackDB](https://github.com/danilomonge/HackTheSnackDB). That README covers the Supabase setup, the schema, the API reference (including the nutrition endpoints) and the Render configuration (`USDA_API_KEY`, optional `MYMEMORY_EMAIL`).
+The API and its database live in [HackTheSnackDB](https://github.com/danilomonge/HackTheSnackDB). That README covers the Supabase setup, the schema, the API reference (including the nutrition endpoints) and the Render configuration (`USDA_API_KEY`).
 
 ---
 
