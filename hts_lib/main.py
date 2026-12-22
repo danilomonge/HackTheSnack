@@ -33,6 +33,9 @@ def main(page: ft.Page):
     current route (Home, Recipe Generator, My Recipes, Statistics, About us).
     """
     page.title = "Hack The Snack"
+    # The colours are designed for a light page. Following a dark system theme
+    # made dialogs dark, with their dark text and OK button unreadable.
+    page.theme_mode = ft.ThemeMode.LIGHT
     if not getattr(page, "web", False):
         page.window.icon = "icon/icon.ico"
     page.scroll = ft.ScrollMode.AUTO
