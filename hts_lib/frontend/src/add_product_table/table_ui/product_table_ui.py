@@ -2,6 +2,7 @@ import flet as ft
 from frontend.src.add_product_table.table_ui.ingredient_row_manager import IngredientRowManager
 from frontend.src.product_submit_handler import ProductSubmitHandler
 from frontend.src.styles import Styles
+from frontend.src.create_result_table.result_table_ui import RecipeResultUI
 from frontend.src.add_product_table.table_ui.autofill_confirmation_window import AutofillConfirmationWindow
 
 
@@ -131,7 +132,7 @@ class ProductTableUI:
 
         self._start_busy("⏳ Loading the saved ingredients…")
         try:
-            ProductActionHandler.handle_search_and_fill(
+            filled = ProductActionHandler.handle_search_and_fill(
                 self.product_name,
                 self.feedback,
                 self.page,
@@ -140,6 +141,10 @@ class ProductTableUI:
             )
         finally:
             self._stop_busy()
+        if filled:
+            # The recipe shown so far belongs to the previous ingredients.
+            self.result_dict = {}
+            RecipeResultUI.clear_current_result(self.page)
         # Loaded ingredients still need percentages and a new Submit before saving.
         self.is_submitted = False
         self.update_save_button_state(enabled=False)
@@ -210,10 +215,18 @@ class ProductTableUI:
 
         self._set_feedback(message, Styles.GREEN_COLOR if success else Styles.RED_COLOR)
         # After a successful save the button stays disabled until the recipe
-        # changes, so the same result is not stored twice.
+        # changes, so the same result is not stored twice (a click already queued
+        # while saving is ignored through ``is_submitted``).
+        if success:
+            self.is_submitted = False
         self.update_save_button_state(enabled=not success)
         self.page.update()
         return success
+
+    def restore_result(self):
+        """Shows the last generated recipe again after returning to this page."""
+        if self.result_dict:
+            RecipeResultUI.display_recipe_result(self.page, self.result_dict)
 
     def store_submission_results(self, product_id, ingredient_ids, recipe_ids, result_dict):
         if product_id is not None:

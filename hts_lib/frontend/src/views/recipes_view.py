@@ -333,7 +333,32 @@ class RecipesView:
             selected_version (str, optional): The version date to select. Defaults to None.
         """
         recipe_title = self.get_recipe_title_by_id(recipe_id)
-        versions_data = Translation.get_all_evaluations(recipe_id) or {}
+        # Show the dialog at once; the data may take a while on a cold start.
+        self._show_overlay(
+            ft.Container(
+                content=ft.Row(
+                    [
+                        ft.ProgressRing(width=16, height=16, stroke_width=2, color=Styles.TEXT_COLOR),
+                        ft.Text(f"Loading {recipe_title}...", color=Styles.TEXT_COLOR),
+                    ],
+                    tight=True,
+                ),
+                padding=30,
+            )
+        )
+        try:
+            versions_data = Translation.get_all_evaluations(recipe_id, raise_errors=True) or {}
+        except Exception:
+            error = ft.Container(
+                content=ft.Text(
+                    "⚠️ The recipe could not be loaded. Please try again in a moment.",
+                    color=Styles.RED_COLOR,
+                    weight=ft.FontWeight.BOLD,
+                ),
+                padding=20,
+            )
+            self._show_overlay(self.build_overlay_content(recipe_title, [error], None))
+            return
 
         sorted_versions = sorted(versions_data.keys(), reverse=True)
         if not sorted_versions:
@@ -346,14 +371,16 @@ class RecipesView:
             version_selector = self.create_version_selector(recipe_id, sorted_versions, selected_version)
 
         ingredients_controls = self.create_ingredients_list(recipe_data)
-        overlay_content = self.build_overlay_content(recipe_title, ingredients_controls, version_selector)
+        self._show_overlay(self.build_overlay_content(recipe_title, ingredients_controls, version_selector))
 
+    def _show_overlay(self, content):
+        """Replaces the open recipe dialog with one showing ``content``."""
         if self.recipe_overlay:
             self.close_overlay()
 
         self.recipe_overlay = ft.AlertDialog(
             modal=True,
-            content=overlay_content,
+            content=content,
             bgcolor=Styles.BOX_COLOR,
             content_padding=0,
             # Default insets (40 px per side) would leave too little room on phones.

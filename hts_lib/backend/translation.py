@@ -55,15 +55,19 @@ class Translation:
             dict[str, int]: product name -> product id ({} if none or on error).
         """
         try:
-            response = ProductManager.find_product_list("")
-            if response.status_code >= 500:
-                raise Exception(f"HTTP {response.status_code}")
             product_dict = {}
-            for result in response.json().get("data") or []:
-                product_name = result.get("name")
-                product_id = result.get("id")
-                if product_name is not None and product_id is not None:
-                    product_dict[product_name] = product_id
+            for page in range(1, ProductManager.MAX_PAGES + 1):
+                response = ProductManager.find_product_list("", page)
+                if response.status_code >= 500 or response.status_code == 429:
+                    raise Exception(f"HTTP {response.status_code}")
+                items = response.json().get("data") or []
+                for result in items:
+                    product_name = result.get("name")
+                    product_id = result.get("id")
+                    if product_name is not None and product_id is not None:
+                        product_dict[product_name] = product_id
+                if len(items) < ProductManager.PAGE_SIZE:
+                    break
             return product_dict
         except Exception:
             if raise_errors:
@@ -118,9 +122,17 @@ class Translation:
             return {}
 
     @staticmethod
-    def get_all_evaluations(product_id) -> dict[str, dict[str, dict[str, float]]]:
+    def get_all_evaluations(product_id, raise_errors: bool = False) -> dict[str, dict[str, dict[str, float]]]:
+        """
+        Every saved version of a product: ``{date: {ingredient: {mean, variation}}}``.
+
+        Args:
+            raise_errors: re-raise connection/HTTP errors instead of returning {}.
+        """
         try:
             evaluation_response = EvaluationManager.find_evaluation_product_ingredient(product_id, 0)
+            if evaluation_response.status_code >= 500 or evaluation_response.status_code == 429:
+                raise Exception(f"HTTP {evaluation_response.status_code}")
             evaluation_data = evaluation_response.json()
 
             evaluations_by_date = {}
@@ -154,6 +166,8 @@ class Translation:
 
             return evaluations_by_date
         except Exception:
+            if raise_errors:
+                raise
             return {}
 
 

@@ -94,7 +94,10 @@ class StatisticsView:
 
         try:
             response = EvaluationManager.find_evaluation_product_ingredient(product_id, ingredient_id)
-            data = response.json() if response.status_code == 200 else {"data": []}
+            if response.status_code >= 500 or response.status_code == 429:
+                data = None  # an outage, not "nothing saved"
+            else:
+                data = response.json() if response.status_code == 200 else {"data": []}
         except Exception:
             data = None
 
@@ -328,7 +331,7 @@ class StatisticsView:
                 if y > 0.0:
                     points.append(ft.LineChartDataPoint(x=date_to_x[date], y=y))
 
-            if len(points) <= 1:
+            if not points:
                 continue
 
             # Add an additional point to ensure the line extends to the right and the chart looks better
@@ -405,7 +408,7 @@ class StatisticsView:
         ]
 
         return ft.Container(
-            content=ft.Row(controls=items), padding=ft.padding.only(left=140, bottom=10)
+            content=ft.Row(controls=items, wrap=True), padding=ft.padding.only(left=10, bottom=10)
         )
 
     def _create_chart(self, lines, x_labels, y_labels):

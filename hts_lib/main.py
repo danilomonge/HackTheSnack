@@ -48,6 +48,8 @@ def main(page: ft.Page):
     api_client.warm_up(*api_client.warm_up_targets(get_user_management_url(), get_nutrition_proxy_url(page)))
 
     navbar = NavigationBar(page)
+    # The generator keeps what was typed while the user visits other pages.
+    generator = {}
 
     def build_unavailable_view(route: str, title: str, message: str) -> ft.View:
         return ft.View(
@@ -110,7 +112,15 @@ def main(page: ft.Page):
         elif route == "/generator":
             from frontend.src.add_product_table.table_ui.product_table_ui import ProductTableUI
 
-            generator_view = ProductTableUI(page)
+            # Row widths depend on the layout, so a phone rotation starts afresh.
+            compact = Styles.is_compact(page)
+            if generator.get("compact") != compact:
+                generator.update(view=ProductTableUI(page), compact=compact)
+            generator_view = generator["view"]
+
+            def load_generator():
+                generator_view.ingredient_manager.initialize_with_empty_row()
+                generator_view.restore_result()
 
             def build_generator():
                 return ft.Column(
@@ -120,8 +130,7 @@ def main(page: ft.Page):
                     horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                 )
 
-            show_view("/generator", "Recipe generator", build_generator,
-                      generator_view.ingredient_manager.initialize_with_empty_row)
+            show_view("/generator", "Recipe generator", build_generator, load_generator)
 
         elif route == "/recipes":
             from frontend.src.views.recipes_view import RecipesView

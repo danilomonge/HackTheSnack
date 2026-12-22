@@ -138,10 +138,16 @@ class ProductActionHandler:
             return False, "⚠️ Generate a recipe with Submit Product before saving."
 
         try:
-            product_id, ingredient_ids, recipe_ids = RecipeManager.submit_recipe(product_name, result_dict)
+            product_id, ingredient_ids, recipe_ids = RecipeManager.submit_recipe(
+                product_name, result_dict, remove_stale=False
+            )
             response = EvaluationManager.create_evaluation(product_id, ingredient_ids, recipe_ids, result_dict)
             if response.status_code != 201:
+                if response.status_code == 429:
+                    return False, "⏳ Too many requests right now. Please wait a minute and save again."
                 return False, f"❌ The recipe could not be saved (HTTP {response.status_code}). Please try again."
+            # Only now, so a failed save leaves the stored ingredient list untouched.
+            RecipeManager.remove_ingredients_not_in(product_id, ingredient_ids)
             store_values_callback(
                 product_id=product_id,
                 ingredient_ids=ingredient_ids,
@@ -158,6 +164,8 @@ class ProductActionHandler:
         Turns a technical exception into a message the user understands.
         """
         error_message = str(ex).lower()
+        if "429" in error_message:
+            return "⏳ Too many requests right now. Please wait a minute and try again."
         if any(
             word in error_message
             for word in ("connection", "timeout", "timed out", "temporarily unavailable", "network", "failed to fetch")

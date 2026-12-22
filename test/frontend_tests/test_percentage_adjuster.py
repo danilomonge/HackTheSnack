@@ -43,11 +43,14 @@ def test_increase_or_decrease_percentage():
     assert field.value == "0.00"
     assert field.data["last_valid"][0] == "0.00"  # type: ignore[arg-type]
 
-    # Case 4: input is empty string → set to 0.00
+    # Case 4: "+" on an empty field starts at 1.00; "-" leaves it empty (= unknown)
     field = MockTextField("")
     PercentageAdjuster.increase_or_decrease_percentage(field, 1.0)
-    assert field.value == "0.00"
-    assert field.data["last_valid"][0] == "0.00"  # type: ignore[arg-type]
+    assert field.value == "1.00"
+    assert field.data["last_valid"][0] == "1.00"  # type: ignore[arg-type]
+    field = MockTextField("")
+    PercentageAdjuster.increase_or_decrease_percentage(field, -1.0)
+    assert field.value == ""
 
     # Case 5: input is non-numeric string → set to 0.00
     field = MockTextField("abc")
@@ -61,11 +64,11 @@ def test_increase_or_decrease_percentage():
     assert field.value == "40.10"
     assert field.data["last_valid"][0] == "40.10"  # type: ignore[arg-type]
 
-    # Case 7: input is None → set to 0.00
+    # Case 7: input is None → counts as empty
     field = MockTextField(None)  # type: ignore[arg-type]
     PercentageAdjuster.increase_or_decrease_percentage(field, 2.0)
-    assert field.value == "0.00"
-    assert field.data["last_valid"][0] == "0.00"  # type: ignore[arg-type]
+    assert field.value == "2.00"
+    assert field.data["last_valid"][0] == "2.00"  # type: ignore[arg-type]
 
 
 def test_increase_or_decrease_percentage_respects_dynamic_limits():

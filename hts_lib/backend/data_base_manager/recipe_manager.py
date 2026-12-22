@@ -28,14 +28,18 @@ class RecipeManager:
         raise Exception(f"Failed to create product {product_name!r} (HTTP {response.status_code})")
 
     @staticmethod
-    def submit_recipe(product_name: str, ingredient_dict: dict) -> tuple[int, list[int], list[int]]:
+    def submit_recipe(
+        product_name: str, ingredient_dict: dict, remove_stale: bool = True
+    ) -> tuple[int, list[int], list[int]]:
         """
         Stores a product and its ingredient list in the database.
 
         * Creates the product and any new ingredients.
         * Associates every ingredient of ``ingredient_dict`` with the product.
         * Removes associations of ingredients that are no longer in the list,
-          so the stored recipe always matches what the user saved.
+          so the stored recipe always matches what the user saved. With
+          ``remove_stale=False`` the caller does this later (after its own
+          follow-up request succeeded) with :meth:`remove_ingredients_not_in`.
 
         Args:
             product_name: name of the product.
@@ -54,7 +58,8 @@ class RecipeManager:
         ingredient_ids = IngredientManager.create_ingredient_list(ingredient_dict)
         product_id = RecipeManager.get_or_create_product_id(product_name)
         recipe_ids = RecipeManager.associate_ingredients_to_product(product_id, ingredient_ids)
-        RecipeManager.remove_ingredients_not_in(product_id, ingredient_ids)
+        if remove_stale:
+            RecipeManager.remove_ingredients_not_in(product_id, ingredient_ids)
         return product_id, ingredient_ids, recipe_ids
 
     @staticmethod
@@ -105,13 +110,20 @@ class RecipeManager:
             list[int]: ids of the ingredients that were removed.
         """
         response = RecipeManager.find_product_ingredient_list(idProduct)
+        if response.status_code >= 500 or response.status_code == 429:
+            raise Exception(f"Failed to list the ingredients of product {idProduct} (HTTP {response.status_code})")
         current = api_client.json_data(response, []) if response.status_code == 200 else []
         keep = set(keep_ingredient_ids)
         removed = []
         for item in current:
             ingredient_id = item.get("idIngredient")
             if ingredient_id is not None and ingredient_id not in keep:
-                RecipeManager.delete_product_ingredient(idProduct, ingredient_id)
+                deleted = RecipeManager.delete_product_ingredient(idProduct, ingredient_id)
+                if deleted.status_code >= 500 or deleted.status_code == 429:
+                    raise Exception(
+                        f"Failed to remove ingredient {ingredient_id} from product {idProduct} "
+                        f"(HTTP {deleted.status_code})"
+                    )
                 removed.append(ingredient_id)
         return removed
 

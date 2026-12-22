@@ -19,7 +19,7 @@ import sys
 import flet as ft
 import httpx
 
-from backend import nutrition_service
+from backend import glossary, nutrition_service
 from backend.data_base_manager.db_config import get_nutrition_proxy_url
 
 from .styles import Styles
@@ -82,8 +82,12 @@ def _get_nutrition_via_proxy(page: ft.Page | None, ingredient_name: str):
 def translate_to_english(text: str, page: ft.Page | None = None) -> str:
     """
     Translates an ingredient name from German to English (unchanged if
-    translation is unavailable).
+    translation is unavailable). Common ingredients come from the built-in
+    glossary; only other names are sent to MyMemory.
     """
+    known = glossary.lookup(text)
+    if known:
+        return known
     if IS_WEB:
         # MyMemory's free quota is per IP: the browser has its own, while the API's
         # server IP is shared and often used up, so the API is only the fallback.
@@ -154,12 +158,15 @@ class NutritionalInfoHandler:
         except Exception:
             translated = ingredient_name
 
+        data, failure = None, None
         try:
             data = get_nutrition_usda(translated, self.page)
-        except Exception:
-            data = None
+        except Exception as ex:
+            failure = self._failure_message(ex)
 
-        if not data:
+        if failure:
+            self.dialog.content = ft.Text(failure)
+        elif not data:
             if IS_WEB and not get_nutrition_proxy_url(self.page):
                 self.dialog.content = ft.Text(
                     "Nutrition lookup is not configured for the web build yet. "
@@ -174,6 +181,14 @@ class NutritionalInfoHandler:
             self._render_nutrition_result(ingredient_name, amount, data)
 
         self.page.update()
+
+    @staticmethod
+    def _failure_message(ex: Exception) -> str:
+        """Why the lookup itself failed (as opposed to finding nothing)."""
+        response = getattr(ex, "response", None)
+        if response is not None and response.status_code == 429:
+            return "⏳ Too many nutrition lookups right now. Please wait a minute and try again."
+        return "⚠️ The nutrition service did not answer. Please close this window and try again."
 
     def close_dialog(self, e=None):
         self.dialog.open = False

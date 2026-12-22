@@ -49,7 +49,9 @@ class NavigationBar:
             Args:
                 e (ft.ControlEvent): The event triggered by the button click.
             '''
-            self.page.route = route 
+            if self.page.route == route:
+                return
+            self.page.route = route
             self.page.go(route)
             self.page.update()  
 

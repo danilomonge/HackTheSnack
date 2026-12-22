@@ -1,4 +1,6 @@
+import flet as ft
 import httpx
+import pytest
 
 
 from frontend.src.add_product_table.table_ui.product_table_ui import ProductTableUI
@@ -161,7 +163,7 @@ def test_save_reports_success_and_stays_disabled(monkeypatch):
 
     saved = {}
 
-    def fake_submit_recipe(name, result_dict):
+    def fake_submit_recipe(name, result_dict, remove_stale=True):
         saved["name"] = name
         saved["ingredients"] = list(result_dict)
         return 7, [1, 2], [10, 11]
@@ -170,6 +172,9 @@ def test_save_reports_success_and_stays_disabled(monkeypatch):
         status_code = 201
 
     monkeypatch.setattr(product_action_handler.RecipeManager, "submit_recipe", staticmethod(fake_submit_recipe))
+    monkeypatch.setattr(
+        product_action_handler.RecipeManager, "remove_ingredients_not_in", staticmethod(lambda *a: [])
+    )
     monkeypatch.setattr(
         product_action_handler.EvaluationManager, "create_evaluation", staticmethod(lambda *a: Created())
     )
@@ -187,7 +192,7 @@ def test_save_reports_failure_and_allows_retry(monkeypatch):
     _fill_row(ui, page, "Peanuts", "100")
     ui.on_submit_click()
 
-    def offline(*_args):
+    def offline(*_args, **_kwargs):
         raise httpx.ConnectTimeout("timed out")
 
     monkeypatch.setattr(product_action_handler.RecipeManager, "submit_recipe", staticmethod(offline))
@@ -239,3 +244,22 @@ def test_user_friendly_error_message_for_connection_failure():
     assert "offline" in message.lower()
 
     
+
+
+@pytest.mark.parametrize("status, removed", [(201, [(1, [7])]), (500, [])])
+def test_old_ingredients_are_dropped_only_after_a_stored_evaluation(monkeypatch, status, removed):
+    class Response:
+        status_code = status
+
+    calls = []
+    manager = product_action_handler.RecipeManager
+    monkeypatch.setattr(manager, "submit_recipe", staticmethod(lambda *a, **k: (1, [7], [70])))
+    monkeypatch.setattr(manager, "remove_ingredients_not_in", staticmethod(lambda *a: calls.append(a)))
+    monkeypatch.setattr(
+        product_action_handler.EvaluationManager, "create_evaluation", staticmethod(lambda *a: Response())
+    )
+
+    ProductActionHandler.handle_save_new_recipe(
+        ft.TextField(value="Mix"), {"Nuts": {"mean": 100, "variation": 0}}, lambda **k: None
+    )
+    assert calls == removed

@@ -10,6 +10,11 @@ class ProductManager:
     Product names are stored upper-case by the API, so lookups upper-case too.
     """
 
+    #: Products requested per ``/product/list`` call.
+    PAGE_SIZE = 100
+    #: Upper bound of pages read by callers that want every product.
+    MAX_PAGES = 20
+
     @staticmethod
     def create_product(product_name: str) -> httpx.Response:
         """
@@ -54,13 +59,14 @@ class ProductManager:
         return product
 
     @staticmethod
-    def find_product_list(product_name: str = "") -> httpx.Response:
+    def find_product_list(product_name: str = "", page: int = 1) -> httpx.Response:
         """
-        Lists products whose name contains ``product_name`` (all if empty).
+        Lists products whose name contains ``product_name`` (all if empty),
+        ``PAGE_SIZE`` per page.
         """
         return api_client.get(
             "/product/list",
-            params={"page": 1, "size": 100, "name": product_name or ""},
+            params={"page": page, "size": ProductManager.PAGE_SIZE, "name": product_name or ""},
         )
 
     @staticmethod
