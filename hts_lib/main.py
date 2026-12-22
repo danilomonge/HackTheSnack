@@ -7,6 +7,7 @@ Static web build:     cd hts_lib && flet build web   (see README)
 
 import os
 import sys
+from urllib.parse import urlsplit
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 if BASE_DIR not in sys.path:
@@ -25,6 +26,22 @@ from frontend.src.styles import Styles
 
 #: Routes the app knows; anything else shows the home page.
 ROUTES = ("/", "/generator", "/recipes", "/statistics", "/about")
+
+
+def initial_route(route: str) -> str:
+    """
+    The page to open first. The static web build always reports "/", so there the
+    route comes from the fragment of the address the app was loaded from
+    (``…/#/recipes``), which Flet's web worker keeps in ``flet_js.documentUrl``.
+    """
+    if route in ("", "/"):
+        try:
+            import flet_js  # only exists inside the web build
+
+            route = urlsplit(str(flet_js.documentUrl)).fragment
+        except ImportError:
+            pass
+    return route if route in ROUTES else "/"
 
 
 def main(page: ft.Page):
@@ -164,7 +181,7 @@ def main(page: ft.Page):
 
     page.on_route_change = route_change
     # Open the route from the URL (e.g. a shared link to #/recipes), not always Home.
-    page.go(page.route if page.route in ROUTES else "/")
+    page.go(initial_route(page.route))
 
 
 # Started at import time (no __main__ guard) so the same file works for
