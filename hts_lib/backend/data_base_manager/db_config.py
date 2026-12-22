@@ -110,7 +110,7 @@ def get_user_management_url() -> str:
 
 
 def get_nutrition_proxy_url(page=None) -> str:
-    """Base URL serving ``/api/nutrition`` and ``/api/translate`` (normally the API), or "" if none."""
+    """Base URL serving ``/api/nutrition`` (normally the API), or "" if none."""
     env_url = _normalize_url(os.environ.get("NUTRITION_PROXY_URL"))
     if env_url:
         return env_url

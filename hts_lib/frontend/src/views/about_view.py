@@ -134,10 +134,10 @@ class AboutView:
                                     "for each identified ingredient, such as calories, fat, carbohydrates, and protein content. "
                                     "This enables a clear and accurate overview of each recipe’s nutritional profile.\n"
                                 ),
-                                Styles.build_explanation_subtitle("Multilingual support with automatic translation"),
+                                Styles.build_explanation_subtitle("German ingredient names"),
                                 Styles.build_explanation(
-                                    "Ingredient names can also be written in German. With the help of the free MyMemory machine translation, they are automatically translated into English, "
-                                    "ensuring compatibility with international nutrition databases and providing a smooth experience for multilingual users.\n"
+                                    "Common ingredient names can also be written in German. A built-in glossary translates them into English, "
+                                    "ensuring compatibility with international nutrition databases; for rarer ingredients, use the English name.\n"
                                 ),
                                 Styles.build_explanation_subtitle("A complete tool for creative minds and food enthusiasts"),
                                 Styles.build_explanation(
