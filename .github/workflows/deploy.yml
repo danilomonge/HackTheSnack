@@ -10,6 +10,10 @@ concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: true
 
+# Read-only token by default; only the deploy job may write (to gh-pages).
+permissions:
+  contents: read
+
 jobs:
   test:
     name: Unit tests
@@ -86,6 +90,12 @@ jobs:
       - name: Build web app
         working-directory: ./hts_lib
         run: flet build web
+
+      # Flet 0.28.3 leaves the page description empty (its build template reads
+      # another variable name), so fill it in from hts_lib/pyproject.toml, with
+      # the installed app's short name and the page language.
+      - name: Fill in page metadata
+        run: python .github/scripts/web_metadata.py hts_lib/pyproject.toml hts_lib/build/web
 
       - name: Upload build
         uses: actions/upload-artifact@v7
