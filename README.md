@@ -142,6 +142,8 @@ The suite covers the algorithm, input validation, the database client (against a
 
 The Flet 0.28.3 build template lets the Dart package `web` float (`^1.0.0`); `hts_lib/pyproject.toml` pins it to `1.1.1` because newer releases need a newer Dart than Flutter 3.29.2 ships.
 
+Flet 0.28.3 also leaves the page description of the web build empty, so after `flet build web` the workflow runs [`.github/scripts/web_metadata.py`](.github/scripts/web_metadata.py). It copies `description` from `hts_lib/pyproject.toml` into `index.html` and `manifest.json`, sets the installed app's short name and the page language, and updates the service worker's file hashes.
+
 Optional repository **variables** (Settings → Secrets and variables → Actions → Variables) override the URLs in `runtime-config.json` at build time:
 
 | Variable | Example |
