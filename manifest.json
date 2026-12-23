@@ -1,11 +1,11 @@
 {
     "name": "HackTheSnack",
-    "short_name": "hack_the_snack",
+    "short_name": "HackTheSnack",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#FFFFFF",
     "theme_color": "#0175C2",
-    "description": "",
+    "description": "HackTheSnack - estimate the recipe of a supermarket product from its ingredient list",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
