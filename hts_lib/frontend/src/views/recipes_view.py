@@ -439,18 +439,18 @@ class RecipesView:
 
         column_content = ft.Column(
             controls=[
-                Styles.build_title("Your Recipes"),
+                Styles.build_title("All Recipes"),
                 search_field,
                 ft.Container(
                     content=Styles.build_explanation(
-                        "Here you can find all your saved recipes. \n"
+                        "Here you can find every saved recipe, from all accounts.\n"
                         "Click on a recipe to view its details and ingredients."
                     ),
                     padding=10,
                     bgcolor=Styles.BOX_COLOR,
                     border_radius=Styles.BORDER_RADIUS,
                     alignment=ft.alignment.center,
-                    width=650,
+                    width=Styles.fit_width(self.page, 650),
                 ),
                 self.recipes_container
             ],

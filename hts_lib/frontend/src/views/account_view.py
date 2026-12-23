@@ -19,7 +19,8 @@ async def restore_session(page: ft.Page, redraw) -> None:
         pass
 
 
-async def _remember(page: ft.Page) -> None:
+async def remember_session(page: ft.Page) -> None:
+    """Stores the current login, or removes the stored one when nobody is logged in."""
     try:
         if session.token():
             await page.client_storage.set_async(
@@ -36,7 +37,13 @@ class AccountView:
         self.page = page
         self.on_change = on_change
         width = Styles.fit_width(page, 360, margin=48)
-        self.username = ft.TextField(label="User name", width=width, **Styles.input_style())
+        self.username = ft.TextField(
+            label="User name",
+            width=width,
+            autofocus=True,
+            on_submit=lambda e: self.password.focus(),
+            **Styles.input_style(),
+        )
         self.password = ft.TextField(
             label="Password (at least 8 characters)",
             password=True,
@@ -81,6 +88,8 @@ class AccountView:
                 Styles.build_subtitle(f"Logged in as {session.username()}"),
                 ft.Text("Recipes you save belong to you: only you can change them.", color=Styles.TEXT_COLOR,
                         text_align=ft.TextAlign.CENTER),
+                Styles.build_button(text="Recipe Generator", icon=ft.Icons.RESTAURANT_MENU,
+                                    on_click=lambda e: self.page.go("/generator")),
                 Styles.build_button(text="Log out", icon=ft.Icons.LOGOUT, on_click=lambda e: self.log_out()),
             ]
         else:
@@ -114,5 +123,5 @@ class AccountView:
         self.page.update()
 
     def _changed(self) -> None:
-        self.page.run_task(_remember, self.page)
+        self.page.run_task(remember_session, self.page)
         self.on_change()

@@ -35,6 +35,23 @@ class RecipeResultUI:
         self.ingredient_rows: list[tuple[ft.Container, ft.Container, ft.Container]] = []
         self.nutrition_handler = NutritionalInfoHandler(page)
 
+    @staticmethod
+    def build_placeholder() -> ft.Column:
+        """What the results section shows while there is no recipe."""
+        return ft.Column(
+            [
+                Styles.build_title("Generated Recipe"),
+                ft.Text(
+                    "Your recipe will appear here after you press Submit Product.",
+                    color=Styles.TEXT_COLOR,
+                    italic=True,
+                    text_align=ft.TextAlign.CENTER,
+                ),
+            ],
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=10,
+        )
+
     def show_recipe(self, result: dict[str, dict[str, float]]):
         """
         Displays the recipe result in a table.
@@ -231,22 +248,8 @@ class RecipeResultUI:
                                 results_container_wrapper = responsive_row.controls[1]
                                 if isinstance(results_container_wrapper, ft.Container):
                                     # Reset the results section to default state
-                                    results_container_wrapper.content = ft.Column(
-                                        [
-                                            Styles.build_title("Generated Recipe"),
-                                            ft.Row(
-                                                [
-                                                    ft.ProgressRing(width=16, height=16, stroke_width=2, color=Styles.TEXT_COLOR),
-                                                    ft.Text("Recipe will appear here after analysis...", 
-                                                        color=Styles.TEXT_COLOR, italic=True),
-                                                ],
-                                                alignment=ft.MainAxisAlignment.CENTER,
-                                            )
-                                        ],
-                                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                                        spacing=10,
-                                    )
-                                    
+                                    results_container_wrapper.content = RecipeResultUI.build_placeholder()
+
             # Reset the static variable
             RecipeResultUI._current_result_container = None
             page.update()

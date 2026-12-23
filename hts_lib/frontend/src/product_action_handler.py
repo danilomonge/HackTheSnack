@@ -155,7 +155,7 @@ class ProductActionHandler:
                 recipe_ids=recipe_ids,
                 result_dict=result_dict,
             )
-            return True, f"✅ Recipe for “{product_name}” saved. You can find it in My Recipes."
+            return True, f"✅ Recipe for “{product_name}” saved. You can find it in Recipes."
         except Exception as ex:
             return False, ProductActionHandler.get_user_friendly_error_message(ex)
 

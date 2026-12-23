@@ -15,7 +15,7 @@ if BASE_DIR not in sys.path:
 
 import flet as ft
 
-from backend.data_base_manager import api_client
+from backend.data_base_manager import api_client, session
 from backend.data_base_manager.db_config import (
     get_nutrition_proxy_url,
     get_user_management_url,
@@ -23,7 +23,7 @@ from backend.data_base_manager.db_config import (
 )
 from frontend.src.navbar import NavigationBar
 from frontend.src.styles import Styles
-from frontend.src.views.account_view import restore_session
+from frontend.src.views.account_view import remember_session, restore_session
 
 #: Routes the app knows; anything else shows the home page.
 ROUTES = ("/", "/generator", "/recipes", "/statistics", "/about", "/account")
@@ -48,7 +48,7 @@ def initial_route(route: str) -> str:
 def main(page: ft.Page):
     """
     Sets up the page, resolves the backend URLs and renders the view of the
-    current route (Home, Recipe Generator, My Recipes, Statistics, About us).
+    current route (Home, Recipe Generator, Recipes, Statistics, About us).
     """
     page.title = "Hack The Snack"
     # The colours are designed for a light page. Following a dark system theme
@@ -138,10 +138,13 @@ def main(page: ft.Page):
         elif route == "/generator":
             from frontend.src.add_product_table.table_ui.product_table_ui import ProductTableUI
 
-            # Row widths depend on the layout, so a phone rotation starts afresh.
+            # Row widths depend on the layout, so a rotated phone gets new rows with the same input.
             compact = Styles.is_compact(page)
             if generator.get("compact") != compact:
-                generator.update(view=ProductTableUI(page), compact=compact)
+                view = ProductTableUI(page)
+                if "view" in generator:
+                    view.copy_from(generator["view"])
+                generator.update(view=view, compact=compact)
             generator_view = generator["view"]
 
             def load_generator():
@@ -162,7 +165,7 @@ def main(page: ft.Page):
             from frontend.src.views.recipes_view import RecipesView
 
             recipes_view = RecipesView(page)
-            show_view("/recipes", "My recipes", recipes_view.build, recipes_view.load_recipes)
+            show_view("/recipes", "Recipes", recipes_view.build, recipes_view.load_recipes)
 
         elif route == "/statistics":
             from frontend.src.views.statistics_view import StatisticsView
@@ -185,6 +188,33 @@ def main(page: ft.Page):
 
             show_view("/", "HackTheSnack", build_home)
 
+    def redraw_navbar():
+        if page.views and page.views[-1].controls:
+            page.views[-1].controls[0] = navbar.build()
+            page.update()
+
+    def session_expired():
+        """The API rejected the login: drop the stored copy and offer "Log in" again."""
+        page.run_task(remember_session, page)
+        redraw_navbar()
+
+    layout = {"now": Styles.layout(page)}
+
+    def on_resized(e=None):
+        """Switches between the phone, tablet and desktop layout when the window crosses a limit."""
+        if Styles.layout(page) == layout["now"]:
+            return
+        generator_view = generator.get("view")
+        if page.route == "/generator" and generator_view is not None and generator_view.is_busy:
+            return  # a search or save is still writing to the visible controls
+        layout["now"] = Styles.layout(page)
+        if page.route in ("/account", "/recipes", "/statistics"):
+            redraw_navbar()  # these adapt by themselves; redrawing would drop typed input
+        else:
+            route_change()
+
+    session.on_expired = session_expired
+    page.on_resized = on_resized
     page.on_route_change = route_change
     # A login survives reloads; the page is redrawn once it has been read back.
     page.run_task(restore_session, page, route_change)

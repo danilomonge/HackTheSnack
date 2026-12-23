@@ -1,5 +1,6 @@
 import flet as ft
 from frontend.src.add_product_table.table_ui.ingredient_row_manager import IngredientRowManager
+from frontend.src.add_product_table.logic.data_builder import IngredientDataBuilder
 from frontend.src.product_submit_handler import ProductSubmitHandler
 from frontend.src.styles import Styles
 from frontend.src.create_result_table.result_table_ui import RecipeResultUI
@@ -67,7 +68,13 @@ class ProductTableUI:
             icon=ft.Icons.SAVE,
         )
 
-        self.feedback = ft.Text(value="", color=Styles.RED_COLOR, size=12, weight=ft.FontWeight.BOLD)
+        self.feedback = ft.Text(
+            value="",
+            color=Styles.RED_COLOR,
+            size=Styles.FEEDBACK_FONT_SIZE,
+            weight=ft.FontWeight.BOLD,
+            text_align=ft.TextAlign.CENTER,
+        )
 
         self.loading_indicator = ft.ProgressBar(
             visible=False, color=Styles.LOADINGBAR_COLOR, bgcolor=Styles.LOADINGBAR_BACKGROUNDCOLOR
@@ -238,11 +245,34 @@ class ProductTableUI:
         if result_dict is not None:
             self.result_dict = result_dict
 
+    def copy_from(self, other: "ProductTableUI") -> None:
+        """Takes over everything typed and generated in ``other`` (same page, new layout)."""
+        self.product_name.value = other.product_name.value
+        for old_row in other.ingredient_manager.ingredients:
+            self.ingredient_manager.add_ingredient_row(self.page)
+            new_row = self.ingredient_manager.ingredients[-1]
+            for read in (IngredientDataBuilder.get_name_input, IngredientDataBuilder.get_percent_input):
+                read(new_row).value = read(old_row).value  # type: ignore[union-attr]
+        self.product_id = other.product_id
+        self.ingredient_ids = other.ingredient_ids
+        self.recipe_ids = other.recipe_ids
+        self.result_dict = other.result_dict
+        self.is_submitted = other.is_submitted
+        self._set_feedback(other.feedback.value or "", other.feedback.color)  # type: ignore[arg-type]
+        self.update_save_button_state(enabled=self.is_submitted)
+
+    def _clear_feedback(self) -> None:
+        # The last message ("Recipe saved", an input error) is about the old input.
+        if not self.is_busy:
+            self.feedback.value = ""
+
     def on_product_name_change(self, e=None):
+        self._clear_feedback()
         self.disable_save_button()
 
     def on_user_input_change(self, e=None):
         # Any edit invalidates the generated recipe: Submit again before saving.
+        self._clear_feedback()
         self.disable_save_button()
 
     def disable_save_button(self):
@@ -474,23 +504,7 @@ class ProductTableUI:
             ),
         )
         self.results_section = ft.Container(
-            content=ft.Column(
-                [
-                    Styles.build_title("Generated Recipe"),
-                    ft.Row(
-                        [
-                            ft.ProgressRing(width=16, height=16, stroke_width=2, color=Styles.TEXT_COLOR),
-                            ft.Text("Recipe will appear here after analysis...",
-                                color=Styles.TEXT_COLOR, italic=True),
-                        ],
-                        alignment=ft.MainAxisAlignment.CENTER,
-                    ),
-                ],
-                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=10,
-                height=850,
-                scroll=ft.ScrollMode.AUTO,
-            ),
+            content=RecipeResultUI.build_placeholder(),
             padding=ft.padding.only(top=0, left=20, right=20, bottom=20),
         )
 

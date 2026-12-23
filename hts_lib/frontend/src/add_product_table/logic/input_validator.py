@@ -410,7 +410,10 @@ class InputValidator:
         remaining = 100.0 - defined_total
 
         if total_needed_space > remaining:
-            message_text.value = "⚠️ Error 101: Please check your inputs again or read the instructions."
+            message_text.value = (
+                f"⚠️ Error 101: The empty fields need at least {total_needed_space:.2f}%, but only "
+                f"{max(remaining, 0.0):.2f}% is left. Please lower the values below them."
+            )
             message_text.color = Styles.RED_COLOR
             page.update()
             return False
@@ -437,7 +440,10 @@ class InputValidator:
             total += value
 
         if has_empty and abs(total - 100.0) < 1e-6:
-            message_text.value = "⚠️ Error 102: Please check your inputs again or read the instructions."
+            message_text.value = (
+                "⚠️ Error 102: The filled values already add up to 100%, so nothing is left for the "
+                "empty ones. Please lower one or more percentages."
+            )
             message_text.color = Styles.RED_COLOR
             page.update()
             return False
