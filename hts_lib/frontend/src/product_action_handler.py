@@ -1,5 +1,6 @@
 import flet as ft
 
+from backend.data_base_manager import session
 from backend.data_base_manager.evaluation_manager import EvaluationManager
 from backend.data_base_manager.product_manager import ProductManager
 from backend.data_base_manager.recipe_manager import RecipeManager
@@ -163,6 +164,10 @@ class ProductActionHandler:
         """
         Turns a technical exception into a message the user understands.
         """
+        if isinstance(ex, session.LoginRequired):
+            return "🔒 Log in (top menu) to save recipes. Your recipe stays here."
+        if isinstance(ex, session.NotOwner):
+            return "🔒 This product belongs to another account. Save it under a different name."
         error_message = str(ex).lower()
         if "429" in error_message:
             return "⏳ Too many requests right now. Please wait a minute and try again."

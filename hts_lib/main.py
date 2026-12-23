@@ -23,9 +23,10 @@ from backend.data_base_manager.db_config import (
 )
 from frontend.src.navbar import NavigationBar
 from frontend.src.styles import Styles
+from frontend.src.views.account_view import restore_session
 
 #: Routes the app knows; anything else shows the home page.
-ROUTES = ("/", "/generator", "/recipes", "/statistics", "/about")
+ROUTES = ("/", "/generator", "/recipes", "/statistics", "/about", "/account")
 
 
 def initial_route(route: str) -> str:
@@ -124,7 +125,12 @@ def main(page: ft.Page):
         route = page.route if page.route in ROUTES else "/"
         page.views.clear()
 
-        if route == "/about":
+        if route == "/account":
+            from frontend.src.views.account_view import AccountView
+
+            show_view("/account", "Account", AccountView(page, on_change=route_change).build)
+
+        elif route == "/about":
             from frontend.src.views.about_view import AboutView
 
             show_view("/about", "About us", AboutView(page).build)
@@ -180,6 +186,8 @@ def main(page: ft.Page):
             show_view("/", "HackTheSnack", build_home)
 
     page.on_route_change = route_change
+    # A login survives reloads; the page is redrawn once it has been read back.
+    page.run_task(restore_session, page, route_change)
     # Open the route from the URL (e.g. a shared link to #/recipes), not always Home.
     page.go(initial_route(page.route))
 

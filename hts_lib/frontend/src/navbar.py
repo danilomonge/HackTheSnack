@@ -1,4 +1,5 @@
 import flet as ft
+from backend.data_base_manager import session
 from frontend.src.styles import Styles
 
 class NavigationBar:
@@ -89,6 +90,7 @@ class NavigationBar:
                         self.navbar_button("My Recipes", "/recipes"),
                         self.navbar_button("Statistics", "/statistics"),
                         self.navbar_button("About us", "/about"),
+                        self.navbar_button("Account" if session.username() else "Log in", "/account"),
                     ],
                     alignment=ft.MainAxisAlignment.CENTER,
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
