@@ -45,3 +45,15 @@ def test_another_accounts_product_is_explained(monkeypatch):
     with pytest.raises(session.NotOwner) as refused:
         api_client.delete("/recipe/deleteByProduct")
     assert "another account" in ProductActionHandler.get_user_friendly_error_message(refused.value)
+
+
+def test_an_expired_session_notifies_the_app_once(monkeypatch):
+    """main.py removes the stored login then, so a reload does not bring it back."""
+    calls = []
+    monkeypatch.setattr(session, "on_expired", lambda: calls.append(session.token()))
+    answer(monkeypatch, "post", 401)
+    session.start("old", "maria")
+    for _ in range(2):  # the second refusal has no login left to forget
+        with pytest.raises(session.LoginRequired):
+            api_client.post("/product", {})
+    assert calls == [""]

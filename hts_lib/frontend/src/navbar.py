@@ -43,7 +43,8 @@ class NavigationBar:
                 e (ft.ControlEvent): The event triggered by the button hover.
             '''
             btn.style = self._button_style(is_active, hovered=getattr(e, "data", None) == "true")
-            btn.update()
+            if btn.page:  # the click may already have opened another page
+                btn.update()
 
         def on_click(e):
             '''Handles the button click event to navigate to the specified route.
@@ -77,9 +78,7 @@ class NavigationBar:
         # Phones: smaller buttons that wrap onto a second line instead of
         # running off the screen. Tablets: one line that scrolls if needed.
         self._compact = Styles.is_compact(self.page)
-        use_scroll = (not self._compact) and bool(
-            Styles._page_width(self.page) and Styles._page_width(self.page) < 900
-        )
+        use_scroll = Styles.layout(self.page) == "tablet"
 
         return ft.Container(
             content=ft.Container(

@@ -43,7 +43,7 @@ def _auth_headers() -> dict:
 def _checked(response: httpx.Response) -> httpx.Response:
     """Turns a refused write into an exception the pages can explain."""
     if response.status_code == 401:
-        session.clear()
+        session.expire()
         raise session.LoginRequired()
     if response.status_code == 403:
         raise session.NotOwner()

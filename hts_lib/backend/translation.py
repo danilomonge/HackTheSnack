@@ -183,15 +183,19 @@ class Translation:
             dict[str, int]: ingredient name (upper-case) -> id ({} if none or on error).
         """
         try:
-            response = IngredientManager.find_ingredient_list("")
-            if response.status_code >= 500:
-                raise Exception(f"HTTP {response.status_code}")
             ingredient_dict = {}
-            for result in response.json().get("data") or []:
-                ingredient_name = result.get("name")
-                ingredient_id = result.get("id")
-                if ingredient_name is not None and ingredient_id is not None:
-                    ingredient_dict[ingredient_name] = ingredient_id
+            for page in range(1, IngredientManager.MAX_PAGES + 1):
+                response = IngredientManager.find_ingredient_list("", page)
+                if response.status_code >= 500 or response.status_code == 429:
+                    raise Exception(f"HTTP {response.status_code}")
+                items = response.json().get("data") or []
+                for result in items:
+                    ingredient_name = result.get("name")
+                    ingredient_id = result.get("id")
+                    if ingredient_name is not None and ingredient_id is not None:
+                        ingredient_dict[ingredient_name] = ingredient_id
+                if len(items) < IngredientManager.PAGE_SIZE:
+                    break
             return ingredient_dict
         except Exception:
             if raise_errors:

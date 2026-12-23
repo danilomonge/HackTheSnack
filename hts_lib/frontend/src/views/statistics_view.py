@@ -35,7 +35,7 @@ class StatisticsView:
             label=label,
             options=[ft.dropdown.Option(item) for item in items],
             # Phones: one full-width dropdown per line.
-            width=Styles.fit_width(self.page, 320, margin=64) if Styles.is_compact(self.page) else 200,
+            width=Styles.fit_width(self.page, 320, margin=64) if Styles.is_compact(self.page) else 280,
             border_color=Styles.BUTTON_FILL_COLOR,
             focused_border_color=Styles.BUTTON_FILL_COLOR,
             text_style=ft.TextStyle(color=Styles.TEXT_COLOR, size=16),
@@ -368,6 +368,7 @@ class StatisticsView:
                         ),
                     ],
                     spacing=5,
+                    tight=True,  # several entries per line
                 ),
                 padding=ft.padding.only(right=12),
             )
@@ -420,7 +421,6 @@ class StatisticsView:
             vertical_grid_lines=ft.ChartGridLines(
                 interval=1, color=Styles.CHART_GRID_COORDINATE_LINES_COLOR, width=0.2
             ),  # one vertical line per saved recipe version
-            expand=True,
             height=400,
         )
 
@@ -489,7 +489,7 @@ class StatisticsView:
                                 alignment=ft.MainAxisAlignment.CENTER,
                                 spacing=20,
                                 run_spacing=12,
-                                wrap=Styles.is_compact(self.page),
+                                wrap=True,
                             ),
                             buttons_row,
                             self.status_text,
@@ -499,11 +499,11 @@ class StatisticsView:
                     ),
                     alignment=ft.alignment.center,
                     bgcolor=Styles.BACKGROUND_COLOR,
-                    expand=True,
                     padding=20,
                 ),
             ],
-            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
             expand=True,
+            scroll=ft.ScrollMode.AUTO,  # legend and chart are taller than a phone
             spacing=20
         )

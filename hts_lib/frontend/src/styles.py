@@ -68,6 +68,8 @@ class Styles:
     # ------------------------------------------------------------ responsive
     #: Below this window width (phones) views switch to their compact layout.
     COMPACT_MAX_WIDTH = 640
+    #: Below this one the navigation bar scrolls sideways.
+    TABLET_MAX_WIDTH = 900
 
     @staticmethod
     def _page_width(page) -> float:
@@ -79,6 +81,13 @@ class Styles:
         """True on narrow screens (phones), where views use their compact layout."""
         width = Styles._page_width(page)
         return 0 < width < Styles.COMPACT_MAX_WIDTH
+
+    @staticmethod
+    def layout(page) -> str:
+        """The layout class of the window: "phone", "tablet" (scrolling navbar) or "desktop"."""
+        if Styles.is_compact(page):
+            return "phone"
+        return "tablet" if 0 < Styles._page_width(page) < Styles.TABLET_MAX_WIDTH else "desktop"
 
     @staticmethod
     def fit_width(page, desktop_width: float, margin: float = 40) -> float:
@@ -115,7 +124,8 @@ class Styles:
         btn.bgcolor = "#44512d" if hovered and not btn.disabled else (
             Styles.BUTTON_FILL_DISABLED_COLOR if btn.disabled else Styles.BUTTON_FILL_COLOR
         )
-        btn.update()
+        if btn.page:  # the click may already have opened another page
+            btn.update()
 
     ICON_BUTTON_SIZE = 20
 
