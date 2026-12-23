@@ -16,6 +16,7 @@ import threading
 
 import httpx
 
+from backend.data_base_manager import session
 from backend.data_base_manager.db_config import IS_WEB, get_user_management_url
 
 #: Timeout for requests that may hit a sleeping Render instance.
@@ -35,12 +36,33 @@ def get(path: str, params: dict | None = None, timeout: float = REQUEST_TIMEOUT)
     return httpx.get(url(path), params=params, timeout=timeout)
 
 
+def _auth_headers() -> dict:
+    return {"Authorization": f"Bearer {session.token()}"} if session.token() else {}
+
+
+def _checked(response: httpx.Response) -> httpx.Response:
+    """Turns a refused write into an exception the pages can explain."""
+    if response.status_code == 401:
+        session.clear()
+        raise session.LoginRequired()
+    if response.status_code == 403:
+        raise session.NotOwner()
+    return response
+
+
 def post(path: str, payload: dict, timeout: float = REQUEST_TIMEOUT) -> httpx.Response:
-    return httpx.post(url(path), json=payload, headers=JSON_HEADERS, timeout=timeout)
+    headers = {**JSON_HEADERS, **_auth_headers()}
+    return _checked(httpx.post(url(path), json=payload, headers=headers, timeout=timeout))
 
 
 def delete(path: str, params: dict | None = None, timeout: float = REQUEST_TIMEOUT) -> httpx.Response:
-    return httpx.delete(url(path), params=params, timeout=timeout)
+    return _checked(httpx.delete(url(path), params=params, headers=_auth_headers(), timeout=timeout))
+
+
+def account(action: str, payload: dict | None = None, timeout: float = REQUEST_TIMEOUT) -> httpx.Response:
+    """POST /auth/register, /auth/login or /auth/logout; the response is returned as it is."""
+    headers = {**JSON_HEADERS, **_auth_headers()}
+    return httpx.post(url(f"/auth/{action}"), json=payload or {}, headers=headers, timeout=timeout)
 
 
 def json_data(response: httpx.Response, default=None):

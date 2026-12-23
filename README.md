@@ -31,6 +31,10 @@ Food labels in the EU list ingredients in descending order of weight, and only s
 
 ---
 
+## Accounts
+
+Everyone can read recipes. To save one, open **Log in** and create an account (user name and password, no e-mail, no password recovery). Only you can change the recipes you saved.
+
 ## Architecture
 
 ```

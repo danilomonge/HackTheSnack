@@ -102,7 +102,7 @@ class FakeApi:
             return self._response(201, len(self.evaluations))
         raise AssertionError(f"unexpected POST {path}")
 
-    def delete(self, url, params=None, timeout=None):
+    def delete(self, url, params=None, headers=None, timeout=None):
         path, params = self._route("DELETE", url, params)
         if path == "/recipe/deleteByProduct":
             for r in self.recipes.values():
