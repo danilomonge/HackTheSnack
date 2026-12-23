@@ -86,7 +86,7 @@ class NavigationBar:
                     [
                         self.navbar_button("Home", "/"),
                         self.navbar_button("Recipe Generator", "/generator"),
-                        self.navbar_button("My Recipes", "/recipes"),
+                        self.navbar_button("Recipes", "/recipes"),
                         self.navbar_button("Statistics", "/statistics"),
                         self.navbar_button("About us", "/about"),
                         self.navbar_button("Account" if session.username() else "Log in", "/account"),

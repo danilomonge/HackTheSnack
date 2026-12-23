@@ -48,7 +48,7 @@ def initial_route(route: str) -> str:
 def main(page: ft.Page):
     """
     Sets up the page, resolves the backend URLs and renders the view of the
-    current route (Home, Recipe Generator, My Recipes, Statistics, About us).
+    current route (Home, Recipe Generator, Recipes, Statistics, About us).
     """
     page.title = "Hack The Snack"
     # The colours are designed for a light page. Following a dark system theme
@@ -165,7 +165,7 @@ def main(page: ft.Page):
             from frontend.src.views.recipes_view import RecipesView
 
             recipes_view = RecipesView(page)
-            show_view("/recipes", "My recipes", recipes_view.build, recipes_view.load_recipes)
+            show_view("/recipes", "Recipes", recipes_view.build, recipes_view.load_recipes)
 
         elif route == "/statistics":
             from frontend.src.views.statistics_view import StatisticsView

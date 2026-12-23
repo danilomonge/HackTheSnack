@@ -13,7 +13,7 @@ Team project at the University of Tübingen by Katja Greiffenhagen, Jana Danner,
 | Page | What it does |
 |---|---|
 | **Recipe Generator** | Enter ingredients from most to least used. Fill in the percentages you know and leave the others empty. *Submit Product* estimates the unknown shares (mean ± variation) and draws a pie chart. The 🔍 icon shows USDA nutrition facts; Common German names are translated by a built-in glossary (offline); USDA is the only external data service. *Save* stores the recipe. *Search* loads the ingredients of a saved product. |
-| **My Recipes** | Every saved product. Click a card to see its ingredients per 100 g. A version picker appears when the recipe was saved more than once. |
+| **Recipes** | Every saved product. Click a card to see its ingredients per 100 g. A version picker appears when the recipe was saved more than once. |
 | **Statistics** | How the estimated share of each ingredient changed across saved versions of a product, or how one ingredient is used across all products. |
 | **About us** | The team and the project. |
 
@@ -67,7 +67,7 @@ HackTheSnack/
 │   ├── pyproject.toml              # app metadata + `flet build web` settings
 │   ├── assets/                     # images, icon, runtime-config.json
 │   ├── frontend/src/
-│   │   ├── views/                  # Home, My Recipes, Statistics, About pages
+│   │   ├── views/                  # Home, Recipes, Statistics, About pages
 │   │   ├── add_product_table/      # Recipe Generator input table (UI + validation)
 │   │   ├── create_result_table/    # generated recipe table + pie chart
 │   │   ├── product_action_handler.py   # Search / autofill / Save

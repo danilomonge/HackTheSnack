@@ -480,7 +480,7 @@ class StatisticsView:
                 ft.Container(
                     content=ft.Column(
                         controls=[
-                            Styles.build_title("Your Recipe Statistics"), # Main title
+                            Styles.build_title("Recipe Statistics"), # Main title
                             ft.Row(
                                 controls=[
                                     self.product_dropdown,

@@ -439,7 +439,7 @@ class RecipesView:
 
         column_content = ft.Column(
             controls=[
-                Styles.build_title("Your Recipes"),
+                Styles.build_title("All Recipes"),
                 search_field,
                 ft.Container(
                     content=Styles.build_explanation(
