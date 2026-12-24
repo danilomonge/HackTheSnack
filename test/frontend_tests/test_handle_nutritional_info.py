@@ -63,6 +63,26 @@ def test_generic_foods_are_used_when_no_branded_food_has_the_name(monkeypatch):
     assert (data["name"], data["kcal"]) == ("Oil, palm", 884.0)
 
 
+def test_common_ingredients_are_searched_by_their_usda_name(monkeypatch):
+    queries = []
+
+    def fake_get(url, params=None, timeout=None):
+        queries.append(params["query"])
+        return FakeResponse({"foods": [] if params["dataType"] == "Branded" else [
+            {"description": "Spices, cumin seed", "foodNutrients": [{"nutrientName": "Energy", "value": 375}]},
+        ]})
+
+    monkeypatch.setattr(nutrition_service.httpx, "get", fake_get)
+    assert nutrition_service.lookup_usda("Cumin", "key")["kcal"] == 375.0
+    assert queries == ["Cumin", "Spices, cumin seed"]
+
+
+def test_every_usda_name_belongs_to_an_ingredient_the_glossary_produces():
+    from backend.glossary import GERMAN_TO_ENGLISH
+
+    assert set(nutrition_service.USDA_NAMES) <= set(GERMAN_TO_ENGLISH.values())
+
+
 @pytest.mark.parametrize("ingredient, description, same", [
     ("bananas", "Bananas, raw", True),
     ("egg white", "Egg, white, raw, fresh", True),
