@@ -27,6 +27,56 @@ _STATES = {"raw", "fresh", "anhydrous"}
 #: Leading categories of generic names. Not "fat": "Fat, chicken" is not chicken.
 _CATEGORIES = {"spices", "nuts", "seeds", "leavening agents"}
 
+#: Common ingredients whose USDA name has other or more words, chosen by hand.
+#: The API has the same list (HackTheSnackDB: FoodNames.java).
+USDA_NAMES = {
+    "agave syrup": "Sweetener, syrup, agave",
+    "apple juice concentrate": "Apple juice, frozen concentrate, unsweetened, undiluted, without added ascorbic acid",
+    "apple puree": "Applesauce, canned, unsweetened, with added ascorbic acid",
+    "barley malt extract": "Syrups, malt",
+    "beef gelatin": "Gelatins, dry powder, unsweetened",
+    "beef tallow": "Fat, beef tallow",
+    "black currants": "Currants, european black, raw",
+    "carbonated water": "Beverages, carbonated, club soda",
+    "chocolate liquor": "Baking chocolate, unsweetened, squares",
+    "cloves": "Spices, cloves, ground",
+    "cocoa butter": "Oil, cocoa butter",
+    "coriander": "Spices, coriander seed",
+    "cumin": "Spices, cumin seed",
+    "dill": "Dill weed, fresh",
+    "fructose": "Sweeteners, tabletop, fructose, dry, powder",
+    "glucose syrup": "Syrups, corn, light",
+    "gluten": "Vital wheat gluten",
+    "locust bean gum": "Gums, seed gums (includes locust bean, guar)",
+    "malt extract": "Syrups, malt",
+    "milk powder": "Milk, dry, whole, without added vitamin D",
+    "nutmeg": "Spices, nutmeg, ground",
+    "palm kernel oil": "Vegetable oil, palm kernel",
+    "pectin": "Pectin, unsweetened, dry mix",
+    "pork gelatin": "Gelatins, dry powder, unsweetened",
+    "potato": "Potatoes, flesh and skin, raw",
+    "potato flakes": "Potatoes, mashed, dehydrated, flakes without milk, dry form",
+    "red wine": "Alcoholic beverage, wine, table, red",
+    "shea butter": "Oil, sheanut",
+    "sodium bicarbonate": "Leavening agents, baking soda",
+    "soy": "Soybeans, mature seeds, raw",
+    "soy lecithin": "Oil, soybean lecithin",
+    "soy milk": "Soymilk, original and vanilla, unfortified",
+    "soy protein": "Soy protein isolate",
+    "soybeans": "Soybeans, mature seeds, raw",
+    "wheat": "Wheat, soft red winter",
+    "wheat gluten": "Vital wheat gluten",
+    "wheat protein": "Vital wheat gluten",
+    "whey": "Whey, sweet, fluid",
+    "whey powder": "Whey, sweet, dried",
+    "white wine": "Alcoholic beverage, wine, table, white",
+    "whole egg powder": "Egg, whole, dried",
+    "whole grain rolled oats": "Cereals, oats, regular and quick, not fortified, dry",
+    "whole milk powder": "Milk, dry, whole, without added vitamin D",
+    "whole rye flour": "Rye flour, dark",
+    "yeast": "Leavening agents, yeast, baker's, compressed",
+}
+
 
 def _singular(word: str) -> str:
     if len(word) > 4 and word.endswith("ies"):
@@ -70,7 +120,8 @@ def lookup_usda(ingredient_name: str, api_key: str | None) -> dict | None:
     Nutrition facts per 100 g for an ingredient from the USDA FoodData Central API.
 
     Branded foods must have exactly this name (ignoring case); if there is none,
-    a generic food with the same words is used (see ``same_food``). A vague
+    a generic food with the same words is used (see ``same_food``), or the one
+    listed in ``USDA_NAMES``. A vague
     query therefore never returns data for a different food. Each value is the
     median over all matches, so a single unusual product
     (e.g. heavily salted peanuts) does not decide the result.
@@ -91,9 +142,10 @@ def lookup_usda(ingredient_name: str, api_key: str | None) -> dict | None:
         if str(food.get("description", "")).strip().lower() == searched
     ]
     if not matches:
+        usda_name = USDA_NAMES.get(searched, query)
         matches = [
-            food for food in _search(query, api_key, "SR Legacy", USDA_GENERIC_PAGE_SIZE)
-            if same_food(query, str(food.get("description", "")))
+            food for food in _search(usda_name, api_key, "SR Legacy", USDA_GENERIC_PAGE_SIZE)
+            if same_food(usda_name, str(food.get("description", "")))
         ]
     if not matches:
         return None
