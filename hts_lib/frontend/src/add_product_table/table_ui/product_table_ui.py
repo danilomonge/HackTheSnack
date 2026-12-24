@@ -158,7 +158,7 @@ class ProductTableUI:
         self.page.update()
 
     def _on_autofill_cancelled(self):
-        self._set_feedback("✅ Product found. You can edit it and save a new version.", Styles.GREEN_COLOR)
+        self._set_feedback("✅ Product found. Only the account that created it can save a new version.", Styles.GREEN_COLOR)
         self.page.update()
 
     def on_add_click(self):

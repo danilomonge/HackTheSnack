@@ -192,13 +192,10 @@ class InputValidator:
                 numeric_value = cls.clamp_percentage_value(rows, current_row, typed_value)
                 # Say why a typed value changed instead of replacing it silently.
                 control.helper_text = f"Max. {numeric_value:g}% here" if typed_value > numeric_value else None
-                if "." in control.value:
+                # Only rewrite a value that was limited: rewriting "12." + "0" as "12"
+                # would turn the next digit into "125".
+                if numeric_value != typed_value:
                     control.value = f"{numeric_value:.2f}".rstrip("0").rstrip(".")
-                else:
-                    if numeric_value.is_integer():
-                        control.value = str(int(numeric_value))
-                    else:
-                        control.value = f"{numeric_value:.2f}".rstrip("0").rstrip(".")
                 last_valid[0] = control.value
             except Exception:
                 pass
@@ -276,7 +273,7 @@ class InputValidator:
         """
         Checks that the total percentage does not go over 100%.
         """
-        if total > 100.0:
+        if round(total, 2) > 100.0:
             message_text.value = f"⚠️ Total percentage is {total:.2f}%. It must not exceed 100%. Please check your inputs again."
             message_text.color = Styles.RED_COLOR
             page.update()
@@ -338,7 +335,8 @@ class InputValidator:
         """
         If all percentages are non-zero, the total must be exactly 100.00%.
         """
-        if all(p > 0.0 for p in percentages) and round(total, 2) != 100.00:
+        # 0.01 of slack: three times 33.33 is as close to 100 as two decimals get.
+        if all(p > 0.0 for p in percentages) and round(abs(total - 100.0), 2) > 0.01:
             message_text.value = f"⚠️ Total is {total:.2f}%, but it must be 100% when all ingredients are filled. Please adjust the values."
             message_text.color = Styles.RED_COLOR
             page.update()
@@ -409,7 +407,7 @@ class InputValidator:
 
         remaining = 100.0 - defined_total
 
-        if total_needed_space > remaining:
+        if round(total_needed_space - remaining, 2) > 0:
             message_text.value = (
                 f"⚠️ Error 101: The empty fields need at least {total_needed_space:.2f}%, but only "
                 f"{max(remaining, 0.0):.2f}% is left. Please lower the values below them."

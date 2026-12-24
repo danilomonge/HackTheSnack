@@ -64,9 +64,9 @@ def lookup_usda(ingredient_name: str, api_key: str | None) -> dict | None:
         for food in matches
     ]
 
-    def median_of(nutrient_name: str) -> float:
+    def median_of(nutrient_name: str) -> float | None:
         values = [float(n[nutrient_name]) for n in per_food if n.get(nutrient_name) is not None]
-        return float(statistics.median(values)) if values else 0.0
+        return float(statistics.median(values)) if values else None
 
     return {
         "name": matches[0]["description"],

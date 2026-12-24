@@ -73,43 +73,9 @@ class FakeApi:
 
     def post(self, url, json=None, headers=None, timeout=None):
         path, _ = self._route("POST", url, payload=json)
-        if path == "/product":
-            name = json["name"].upper()
-            if name in self.products.values():
-                return self._response(400, success=False)
-            pid = len(self.products) + 1
-            self.products[pid] = name
-            return self._response(201, pid)
-        if path == "/ingredient":
-            name = json["name"].upper()
-            if name in self.ingredients.values():
-                return self._response(400, success=False)
-            iid = len(self.ingredients) + 1
-            self.ingredients[iid] = name
-            return self._response(201, iid)
-        if path == "/recipe":
-            for rid, r in self.recipes.items():
-                if r["product"] == json["idProduct"] and r["ingredient"] == json["idIngredient"]:
-                    if r["active"]:
-                        return self._response(400, success=False)
-                    r["active"] = True
-                    return self._response(201, rid)
-            rid = len(self.recipes) + 1
-            self.recipes[rid] = {"product": json["idProduct"], "ingredient": json["idIngredient"], "active": True}
-            return self._response(201, rid)
-        if path == "/evaluation":
-            self.evaluations.append(json)
-            return self._response(201, len(self.evaluations))
+        if path == "/recipe/save":
+            return self._response(201, {"productId": 1, "ingredientIds": [1], "recipeIds": [1]})
         raise AssertionError(f"unexpected POST {path}")
-
-    def delete(self, url, params=None, headers=None, timeout=None):
-        path, params = self._route("DELETE", url, params)
-        if path == "/recipe/deleteByProduct":
-            for r in self.recipes.values():
-                if r["product"] == int(params["idProduct"]) and r["ingredient"] == int(params["idIngredient"]):
-                    r["active"] = False
-            return self._response(200, True)
-        raise AssertionError(f"unexpected DELETE {path}")
 
 
 @pytest.fixture
@@ -117,7 +83,6 @@ def api(monkeypatch):
     fake = FakeApi()
     monkeypatch.setattr(api_client.httpx, "get", fake.get)
     monkeypatch.setattr(api_client.httpx, "post", fake.post)
-    monkeypatch.setattr(api_client.httpx, "delete", fake.delete)
     return fake
 
 
@@ -128,57 +93,28 @@ def test_names_are_url_encoded():
 
 
 def test_product_lookup_is_case_insensitive(api):
-    ProductManager.create_product("Peanut Butter")
+    api.products[1] = "PEANUT BUTTER"
     assert ProductManager.find_product("  peanut butter ").status_code == 200
-    assert ProductManager.find_product_id("peanut butter")["id"] == 1
-    with pytest.raises(Exception, match="Failed to find the product: unknown"):
-        ProductManager.find_product_id("unknown")
+    assert ProductManager.find_product("unknown").status_code == 404
 
 
-def test_submit_recipe_creates_everything_once(api):
-    result = {"Peanuts": {"mean": 90.0, "variation": 0.0}, "Salt": {"mean": 10.0, "variation": 0.0}}
-    product_id, ingredient_ids, recipe_ids = RecipeManager.submit_recipe("Peanut Butter", result)
+def test_save_sends_the_whole_recipe_in_one_request(api):
+    result = {"Peanuts": {"mean": 85.71, "variation": 1.5}, "Salt": {"mean": 14.29, "variation": 1.5}}
+    assert RecipeManager.save("Peanut Butter", result).status_code == 201
 
-    assert (product_id, ingredient_ids, recipe_ids) == (1, [1, 2], [1, 2])
-
-    # Saving the same recipe again reuses product, ingredients and associations.
-    assert RecipeManager.submit_recipe("peanut butter", result) == (1, [1, 2], [1, 2])
-    assert len(api.recipes) == 2
-
-
-def test_submit_recipe_removes_ingredients_that_were_deleted(api):
-    RecipeManager.submit_recipe("Trail Mix", {"Nuts": {}, "Raisins": {}, "Chocolate": {}})
-    RecipeManager.submit_recipe("Trail Mix", {"Nuts": {}, "Chocolate": {}})
-
-    listing = RecipeManager.find_product_ingredient_list(1).json()["data"]
-    assert [item["nameIngredient"] for item in listing] == ["NUTS", "CHOCOLATE"]
-
-    # Adding it back re-activates the old association.
-    _, _, recipe_ids = RecipeManager.submit_recipe("Trail Mix", {"Nuts": {}, "Raisins": {}, "Chocolate": {}})
-    assert recipe_ids == [1, 2, 3]
-
-
-def test_submit_recipe_requires_ingredients(api):
-    with pytest.raises(ValueError):
-        RecipeManager.submit_recipe("Empty", {})
-
-
-def test_evaluation_payload_mirrors_first_result_item():
-    payload = EvaluationManager.build_results_payload(
-        3, [7, 8], [70, 80],
-        {"Peanuts": {"mean": 85.71, "variation": 1.5}, "Salt": {"mean": 14.29, "variation": 1.5}},
-    )
-    assert payload["idProduct"] == 3
-    assert payload["idIngredient"] == 7 and payload["idRecipe"] == 70
-    assert payload["ingredientMeanPercentage"] == 85.71
-    assert payload["resultList"][1] == {
-        "recipeId": 80, "ingredientId": 8, "ingredientMeanPercentage": 14.29, "ingredientStdPercentage": 1.5,
+    assert [(method, path) for method, path, _, _ in api.requests] == [("POST", "/recipe/save")]
+    assert api.requests[0][3] == {
+        "productName": "Peanut Butter",
+        "items": [
+            {"name": "Peanuts", "ingredientMeanPercentage": 85.71, "ingredientStdPercentage": 1.5},
+            {"name": "Salt", "ingredientMeanPercentage": 14.29, "ingredientStdPercentage": 1.5},
+        ],
     }
 
 
-def test_evaluation_payload_rejects_mismatched_lengths():
+def test_save_requires_ingredients(api):
     with pytest.raises(ValueError):
-        EvaluationManager.build_results_payload(1, [1], [1, 2], {"a": {}})
+        RecipeManager.save("Empty", {})
 
 
 def test_evaluation_query_leaves_out_unused_filters(api, monkeypatch):

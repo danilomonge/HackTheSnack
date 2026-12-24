@@ -35,6 +35,15 @@ def _proxy_endpoint(proxy_url: str, route_name: str) -> str:
     return f"{proxy_url}/api/{route_name}"
 
 
+def _number(value) -> float | None:
+    """None stays None: no matching food lists the nutrient."""
+    return None if value is None else float(value)
+
+
+def _amount(value: float | None, unit: str, share: float = 1.0, digits: int = 2) -> str:
+    return "not available" if value is None else f"{value * share:.{digits}f} {unit}"
+
+
 def _get_nutrition_via_proxy(page: ft.Page | None, ingredient_name: str):
     proxy_url = get_nutrition_proxy_url(page)
     if not proxy_url:
@@ -54,11 +63,11 @@ def _get_nutrition_via_proxy(page: ft.Page | None, ingredient_name: str):
 
     return {
         "name": data.get("name", ingredient_name),
-        "kcal": float(data.get("kcal", 0) or 0),
-        "carbs": float(data.get("carbs", 0) or 0),
-        "fat": float(data.get("fat", 0) or 0),
-        "protein": float(data.get("protein", 0) or 0),
-        "sodium": float(data.get("sodium", 0) or 0),
+        "kcal": _number(data.get("kcal")),
+        "carbs": _number(data.get("carbs")),
+        "fat": _number(data.get("fat")),
+        "protein": _number(data.get("protein")),
+        "sodium": _number(data.get("sodium")),
         "per": data.get("per", "100g"),
     }
 
@@ -68,7 +77,7 @@ def translate_to_english(text: str) -> str:
     The English name of a common German ingredient (built-in glossary). Other
     names are returned unchanged, so English input works as typed.
     """
-    return glossary.lookup(text) or text
+    return glossary.lookup(text) or glossary.clean(text) or text
 
 
 def get_nutrition_usda(ingredient_name: str, page: ft.Page | None = None):
@@ -167,7 +176,6 @@ class NutritionalInfoHandler:
 
     def _render_nutrition_result(self, ingredient_name: str, amount: float, data: dict):
         share = float(amount) / 100
-        sodium_g = data["sodium"] / 1000
         self.dialog.content = ft.Container(
             width=360,
             height=420,
@@ -186,22 +194,22 @@ class NutritionalInfoHandler:
                         weight=ft.FontWeight.BOLD,
                         size=14,
                     ),
-                    self._row("local_fire_department", f"Energy: {data['kcal']:.2f} kcal"),
-                    self._row("lunch_dining", f"Fat: {data['fat']:.2f} g"),
-                    self._row("ramen_dining", f"Carbohydrates: {data['carbs']:.2f} g"),
-                    self._row("egg", f"Protein: {data['protein']:.2f} g"),
-                    self._row("science", f"Sodium: {sodium_g:.2f} g"),
+                    self._row("local_fire_department", f"Energy: {_amount(data['kcal'], 'kcal')}"),
+                    self._row("lunch_dining", f"Fat: {_amount(data['fat'], 'g')}"),
+                    self._row("ramen_dining", f"Carbohydrates: {_amount(data['carbs'], 'g')}"),
+                    self._row("egg", f"Protein: {_amount(data['protein'], 'g')}"),
+                    self._row("science", f"Sodium: {_amount(data['sodium'], 'mg', digits=1)}"),
                     ft.Divider(height=8, color="transparent"),
                     ft.Text(
                         f"In the given product (per 100g), {ingredient_name.lower()} contributes approximately:",
                         weight=ft.FontWeight.BOLD,
                         size=14,
                     ),
-                    self._row("local_fire_department", f"Energy: {data['kcal'] * share:.2f} kcal"),
-                    self._row("lunch_dining", f"Fat: {data['fat'] * share:.2f} g"),
-                    self._row("ramen_dining", f"Carbohydrates: {data['carbs'] * share:.2f} g"),
-                    self._row("egg", f"Protein: {data['protein'] * share:.2f} g"),
-                    self._row("science", f"Sodium: {sodium_g * share:.2f} g"),
+                    self._row("local_fire_department", f"Energy: {_amount(data['kcal'], 'kcal', share)}"),
+                    self._row("lunch_dining", f"Fat: {_amount(data['fat'], 'g', share)}"),
+                    self._row("ramen_dining", f"Carbohydrates: {_amount(data['carbs'], 'g', share)}"),
+                    self._row("egg", f"Protein: {_amount(data['protein'], 'g', share)}"),
+                    self._row("science", f"Sodium: {_amount(data['sodium'], 'mg', share, digits=1)}"),
                     ft.Divider(height=8, color="transparent"),
                     ft.Text(
                         "Warning: We do not guarantee the accuracy of this data.",

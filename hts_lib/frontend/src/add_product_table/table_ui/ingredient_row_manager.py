@@ -195,7 +195,7 @@ class IngredientRowManager:
         Removes a row from both the ingredient list and the UI.
 
         Ingredients removed here are also removed from the stored recipe the
-        next time it is saved (see RecipeManager.submit_recipe).
+        next time it is saved (see RecipeManager.save).
 
         Args:
             row (ft.Container): The ingredient row to remove.

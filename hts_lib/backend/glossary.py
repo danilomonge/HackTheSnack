@@ -410,6 +410,12 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
 _ENGLISH_NAMES = frozenset(GERMAN_TO_ENGLISH.values())
 
 
+def clean(name: str) -> str:
+    """A label entry without amounts and notes: "Kakaomasse (30%)", "Salz*"."""
+    plain = re.sub(r"\([^)]*\)|\d+([.,]\d+)?\s*%|\*", " ", name or "")
+    return " ".join(plain.split())
+
+
 def lookup(name: str) -> str | None:
     """
     The English name of an ingredient, or None if it is not in the glossary.
@@ -417,9 +423,7 @@ def lookup(name: str) -> str | None:
     Case, surplus spaces, amounts and bracketed notes are ignored; a name that is already one of the
     English names is returned as it is (no translation needed).
     """
-    # Labels add amounts or explanations: "Kakaomasse (30%)", "Salz*".
-    plain = re.sub(r"\([^)]*\)|\d+([.,]\d+)?\s*%|\*", " ", name or "")
-    key = " ".join(plain.split()).lower()
+    key = clean(name).lower()
     if key in GERMAN_TO_ENGLISH:
         return GERMAN_TO_ENGLISH[key]
     return key if key in _ENGLISH_NAMES else None
