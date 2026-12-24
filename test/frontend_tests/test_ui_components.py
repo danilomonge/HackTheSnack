@@ -163,21 +163,19 @@ def test_save_reports_success_and_stays_disabled(monkeypatch):
 
     saved = {}
 
-    def fake_submit_recipe(name, result_dict, remove_stale=True):
-        saved["name"] = name
-        saved["ingredients"] = list(result_dict)
-        return 7, [1, 2], [10, 11]
-
     class Created:
         status_code = 201
 
-    monkeypatch.setattr(product_action_handler.RecipeManager, "submit_recipe", staticmethod(fake_submit_recipe))
-    monkeypatch.setattr(
-        product_action_handler.RecipeManager, "remove_ingredients_not_in", staticmethod(lambda *a: [])
-    )
-    monkeypatch.setattr(
-        product_action_handler.EvaluationManager, "create_evaluation", staticmethod(lambda *a: Created())
-    )
+        @staticmethod
+        def json():
+            return {"data": {"productId": 7, "ingredientIds": [1, 2], "recipeIds": [10, 11]}}
+
+    def fake_save(name, result_dict):
+        saved["name"] = name
+        saved["ingredients"] = list(result_dict)
+        return Created()
+
+    monkeypatch.setattr(product_action_handler.RecipeManager, "save", staticmethod(fake_save))
 
     assert ui.on_save_recipe_click(None) is True
     assert saved == {"name": "Peanut Butter", "ingredients": ["Peanuts", "Salt"]}
@@ -195,7 +193,7 @@ def test_save_reports_failure_and_allows_retry(monkeypatch):
     def offline(*_args, **_kwargs):
         raise httpx.ConnectTimeout("timed out")
 
-    monkeypatch.setattr(product_action_handler.RecipeManager, "submit_recipe", staticmethod(offline))
+    monkeypatch.setattr(product_action_handler.RecipeManager, "save", staticmethod(offline))
 
     assert ui.on_save_recipe_click(None) is False
     assert "offline" in ui.feedback.value.lower()
@@ -242,24 +240,3 @@ def test_user_friendly_error_message_for_connection_failure():
     )
 
     assert "offline" in message.lower()
-
-    
-
-
-@pytest.mark.parametrize("status, removed", [(201, [(1, [7])]), (500, [])])
-def test_old_ingredients_are_dropped_only_after_a_stored_evaluation(monkeypatch, status, removed):
-    class Response:
-        status_code = status
-
-    calls = []
-    manager = product_action_handler.RecipeManager
-    monkeypatch.setattr(manager, "submit_recipe", staticmethod(lambda *a, **k: (1, [7], [70])))
-    monkeypatch.setattr(manager, "remove_ingredients_not_in", staticmethod(lambda *a: calls.append(a)))
-    monkeypatch.setattr(
-        product_action_handler.EvaluationManager, "create_evaluation", staticmethod(lambda *a: Response())
-    )
-
-    ProductActionHandler.handle_save_new_recipe(
-        ft.TextField(value="Mix"), {"Nuts": {"mean": 100, "variation": 0}}, lambda **k: None
-    )
-    assert calls == removed

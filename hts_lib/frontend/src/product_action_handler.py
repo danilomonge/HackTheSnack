@@ -1,7 +1,6 @@
 import flet as ft
 
 from backend.data_base_manager import session
-from backend.data_base_manager.evaluation_manager import EvaluationManager
 from backend.data_base_manager.product_manager import ProductManager
 from backend.data_base_manager.recipe_manager import RecipeManager
 from backend.translation import Translation
@@ -139,20 +138,16 @@ class ProductActionHandler:
             return False, "⚠️ Generate a recipe with Submit Product before saving."
 
         try:
-            product_id, ingredient_ids, recipe_ids = RecipeManager.submit_recipe(
-                product_name, result_dict, remove_stale=False
-            )
-            response = EvaluationManager.create_evaluation(product_id, ingredient_ids, recipe_ids, result_dict)
+            response = RecipeManager.save(product_name, result_dict)
             if response.status_code != 201:
                 if response.status_code == 429:
                     return False, "⏳ Too many requests right now. Please wait a minute and save again."
                 return False, f"❌ The recipe could not be saved (HTTP {response.status_code}). Please try again."
-            # Only now, so a failed save leaves the stored ingredient list untouched.
-            RecipeManager.remove_ingredients_not_in(product_id, ingredient_ids)
+            saved = response.json()["data"]
             store_values_callback(
-                product_id=product_id,
-                ingredient_ids=ingredient_ids,
-                recipe_ids=recipe_ids,
+                product_id=saved["productId"],
+                ingredient_ids=saved["ingredientIds"],
+                recipe_ids=saved["recipeIds"],
                 result_dict=result_dict,
             )
             return True, f"✅ Recipe for “{product_name}” saved. You can find it in Recipes."

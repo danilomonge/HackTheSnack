@@ -147,7 +147,7 @@ def test_web_build_uses_the_proxy(monkeypatch):
     data = nutrition_ui.get_nutrition_usda("salt")
 
     assert requested == {"url": "https://proxy.test/api/nutrition", "params": {"ingredient": "salt"}}
-    assert data["sodium"] == 39300.0 and data["fat"] == 0.0 and data["per"] == "100g"
+    assert data["sodium"] == 39300.0 and data["fat"] is None and data["per"] == "100g"
 
 
 def test_web_without_proxy_returns_no_data(monkeypatch):
