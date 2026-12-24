@@ -46,6 +46,37 @@ USDA_SUGAR = {
 
 # --------------------------------------------------------------------- USDA
 
+def test_generic_foods_are_used_when_no_branded_food_has_the_name(monkeypatch):
+    def fake_get(url, params=None, timeout=None):
+        if params["dataType"] == "Branded":
+            return FakeResponse({"foods": []})
+        return FakeResponse({"foods": [
+            {"description": "Oil, palm kernel", "foodNutrients": [{"nutrientName": "Energy", "value": 862}]},
+            {"description": "Oil, palm", "foodNutrients": [
+                {"nutrientName": "Energy", "unitName": "KCAL", "value": 884},
+                {"nutrientName": "Energy", "unitName": "kJ", "value": 3699},
+            ]},
+        ]})
+
+    monkeypatch.setattr(nutrition_service.httpx, "get", fake_get)
+    data = nutrition_service.lookup_usda("Palm oil", "key")
+    assert (data["name"], data["kcal"]) == ("Oil, palm", 884.0)
+
+
+@pytest.mark.parametrize("ingredient, description, same", [
+    ("bananas", "Bananas, raw", True),
+    ("egg white", "Egg, white, raw, fresh", True),
+    ("high fructose corn syrup", "Syrups, corn, high-fructose", True),
+    ("paprika", "Spices, paprika", True),
+    ("chicken", "Fat, chicken", False),
+    ("tomato", "Tomato powder", False),
+    ("cabbage", "Cabbage, red, raw", False),
+    ("raw", "Fresh", False),
+])
+def test_generic_names_match_only_the_same_food(ingredient, description, same):
+    assert nutrition_service.same_food(ingredient, description) is same
+
+
 def test_lookup_usda_returns_exact_match(monkeypatch):
     calls = {}
 
