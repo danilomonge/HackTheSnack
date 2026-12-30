@@ -19,6 +19,10 @@ direction that keeps the sum, and jump to a uniform point of the segment that
 stays inside. Many chains run side by side (vectorised), and during the burn-in
 the directions adapt to the shape of the polytope, which makes long, thin ones
 mix quickly.
+
+With the printed nutrition table (``nutrition_targets``) recipes are no longer all
+equally likely: the density is a normal distribution around the printed values. Along
+a line that is a parabola, so the slice is an interval that can be written down.
 """
 
 from __future__ import annotations
@@ -26,6 +30,8 @@ from __future__ import annotations
 import hashlib
 
 import numpy as np
+
+from ..nutrition_targets import Targets
 
 #: Every ingredient on the label is present: smallest share assumed (0.01 %).
 MIN_SHARE = 1e-4
@@ -42,12 +48,13 @@ class Computation:
 
     @staticmethod
     def estimate(
-        fixed: dict[int, float], number_of_ingredients: int
+        fixed: dict[int, float], number_of_ingredients: int, targets: Targets | None = None
     ) -> tuple[np.ndarray, np.ndarray] | None:
         """
         Args:
             fixed: ingredient index (label order) -> known share as a fraction.
             number_of_ingredients: length of the ingredient list.
+            targets: printed nutrition values the recipe should have, if any.
 
         Returns:
             (means, variations) in percent, where the variation is twice the
@@ -90,7 +97,14 @@ class Computation:
             elif remaining >= highest - 1e-9:
                 values[free] = high[free]
             else:
-                samples = Computation._sample(free, low, high, remaining, Computation._seed(fixed, n))
+                pull = None
+                if targets is not None:
+                    values[free] = 0.0
+                    pull = (
+                        (targets.contents[:, free] / targets.spreads[:, None]).T,
+                        (targets.values - targets.contents @ values) / targets.spreads,
+                    )
+                samples = Computation._sample(free, low, high, remaining, Computation._seed(fixed, n), pull)
                 values[free] = samples.mean(axis=0)
                 spread[free] = samples.std(axis=0)
 
@@ -156,8 +170,11 @@ class Computation:
         return draw
 
     @staticmethod
-    def _sample(free: list[int], low: np.ndarray, high: np.ndarray, remaining: float, seed: int) -> np.ndarray:
-        """Uniform samples (rows) of the unknown shares."""
+    def _sample(free: list[int], low: np.ndarray, high: np.ndarray, remaining: float, seed: int, pull=None) -> np.ndarray:
+        """
+        Samples (rows) of the unknown shares: uniform, or with ``pull = (contents, goal)``
+        weighted by ``exp(-|sample @ contents - goal|^2 / 2)``.
+        """
         k = len(free)
         if k == 1:
             return np.array([[remaining]])
@@ -201,6 +218,14 @@ class Computation:
             lower = np.where(speed < 0, limit, -np.inf).max(axis=1)
             upper = np.where(np.isfinite(upper), upper, 0.0)
             lower = np.where(np.isfinite(lower), lower, 0.0)
+            if pull is not None:
+                contents, goal = pull
+                slope = direction @ contents
+                curvature = np.maximum((slope**2).sum(axis=1), 1e-300)
+                centre = ((goal - points @ contents) * slope).sum(axis=1) / curvature
+                reach = np.sqrt(centre**2 + 2 * rng.standard_exponential(CHAINS) / curvature)
+                lower = np.maximum(lower, centre - reach)
+                upper = np.minimum(upper, centre + reach)
             length = lower + (upper - lower) * rng.random(CHAINS)
             points[:] += length[:, None] * direction
 
