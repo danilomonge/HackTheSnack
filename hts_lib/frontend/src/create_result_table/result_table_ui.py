@@ -310,6 +310,20 @@ class RecipeResultUI:
         alignment=ft.alignment.center,
      )
 
+    def _recipe_nutrition_button(self) -> list[ft.Control]:
+        """The button for the nutrition facts of the whole recipe (none without a recipe)."""
+        result = getattr(self, "_last_result", None)
+        if not result:
+            return []
+        shares = {name: float(data["mean"]) for name, data in result.items()}
+        return [
+            Styles.build_button(
+                "Nutrition of the whole recipe",
+                icon=ft.Icons.RESTAURANT_MENU,
+                on_click=lambda e: self.nutrition_handler.show_recipe_nutrition(shares),
+            )
+        ]
+
     def build_result_section(self) -> ft.Container:
         """
         Creates the UI container with result title, message and table.
@@ -334,6 +348,7 @@ class RecipeResultUI:
                     self.toggle_button,
                     self.result_text_container,
                     ft.Row([self.table], scroll=ft.ScrollMode.AUTO),
+                    *self._recipe_nutrition_button(),
                     chart, # type: ignore
                 ],
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
