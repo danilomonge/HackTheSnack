@@ -51,6 +51,7 @@ USDA_NAMES = {
     "malt extract": "Syrups, malt",
     "milk powder": "Milk, dry, whole, without added vitamin D",
     "nutmeg": "Spices, nutmeg, ground",
+    "nougat": "Candies, nougat, with almonds",
     "palm kernel oil": "Vegetable oil, palm kernel",
     "pectin": "Pectin, unsweetened, dry mix",
     "pork gelatin": "Gelatins, dry powder, unsweetened",
@@ -64,6 +65,7 @@ USDA_NAMES = {
     "soy milk": "Soymilk, original and vanilla, unfortified",
     "soy protein": "Soy protein isolate",
     "soybeans": "Soybeans, mature seeds, raw",
+    "starch": "Cornstarch",
     "wheat": "Wheat, soft red winter",
     "wheat gluten": "Vital wheat gluten",
     "wheat protein": "Vital wheat gluten",
@@ -75,6 +77,41 @@ USDA_NAMES = {
     "whole milk powder": "Milk, dry, whole, without added vitamin D",
     "whole rye flour": "Rye flour, dark",
     "yeast": "Leavening agents, yeast, baker's, compressed",
+}
+
+#: The same for ingredients that only branded foods have, under a longer name.
+BRANDED_NAMES = {
+    "erythritol": "erythritol sweetener",
+    "oat milk": "oatmilk",
+    "pea protein": "organic pea protein powder",
+    "psyllium husk": "whole psyllium husks",
+    "vanilla sugar": "vanilla sugar, vanilla",
+}
+
+#: Pure substances USDA does not have: kcal, carbs, fat, protein (g), sodium (mg) per 100 g.
+#: Energy follows the factors of Regulation (EU) No 1169/2011, Annex XIV (carbohydrate 4,
+#: polyols 2.4, fibre 2, organic acids 3 kcal/g; minerals none); sodium is its share of the
+#: molar mass. None: no such source. The API has the same list (PureSubstances.java).
+PURE_SUBSTANCES = {
+    "dextrose": (400.0, 100.0, 0.0, 0.0, 0.0),
+    "lactose": (400.0, 100.0, 0.0, 0.0, 0.0),
+    "maltodextrin": (400.0, 100.0, 0.0, 0.0, 0.0),
+    "sorbitol": (240.0, 100.0, 0.0, 0.0, 0.0),
+    "inulin": (200.0, None, 0.0, 0.0, 0.0),
+    "citric acid": (300.0, None, 0.0, 0.0, 0.0),
+    "lactic acid": (300.0, None, 0.0, 0.0, 0.0),
+    "malic acid": (300.0, None, 0.0, 0.0, 0.0),
+    "tartaric acid": (300.0, None, 0.0, 0.0, 0.0),
+    "ammonium bicarbonate": (0.0, 0.0, 0.0, 0.0, 0.0),
+    "calcium carbonate": (0.0, 0.0, 0.0, 0.0, 0.0),
+    "iron": (0.0, 0.0, 0.0, 0.0, 0.0),
+    "phosphoric acid": (0.0, 0.0, 0.0, 0.0, 0.0),
+    "potassium carbonate": (0.0, 0.0, 0.0, 0.0, 0.0),
+    "potassium chloride": (0.0, 0.0, 0.0, 0.0, 0.0),
+    "sodium carbonate": (0.0, 0.0, 0.0, 0.0, 43380.0),
+    "sodium nitrite": (0.0, 0.0, 0.0, 0.0, 33320.0),
+    "monosodium glutamate": (None, None, 0.0, None, 12290.0),
+    "sodium benzoate": (None, None, 0.0, None, 15950.0),
 }
 
 
@@ -136,10 +173,15 @@ def lookup_usda(ingredient_name: str, api_key: str | None) -> dict | None:
     if not api_key or len(searched) < 3:
         return None
 
+    if searched in PURE_SUBSTANCES:
+        facts = dict(zip(("kcal", "carbs", "fat", "protein", "sodium"), PURE_SUBSTANCES[searched]))
+        return {"name": searched, **facts, "per": "100g"}
+
     query = ingredient_name.strip()
+    branded_name = BRANDED_NAMES.get(searched, query)
     matches = [
-        food for food in _search(query, api_key, "Branded", USDA_PAGE_SIZE)
-        if str(food.get("description", "")).strip().lower() == searched
+        food for food in _search(branded_name, api_key, "Branded", USDA_PAGE_SIZE)
+        if str(food.get("description", "")).strip().lower() == branded_name.lower()
     ]
     if not matches:
         usda_name = USDA_NAMES.get(searched, query)

@@ -15,6 +15,7 @@ class HomeView:
             controls=[
                 ft.Image(
                     src="Title.png",
+                    semantics_label="Hack The Snack",
                     width=760,
                     fit=ft.ImageFit.CONTAIN,
                 ),

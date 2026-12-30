@@ -27,7 +27,7 @@ class AboutView:
             content=ft.Column(
                 controls=[
                     ft.Text(name, size=Styles.EXPLANATION_FONT_SIZE, text_align=ft.TextAlign.CENTER, color=Styles.TEXT_COLOR),
-                    ft.Image(src=image_url, width=100, height=100, border_radius=50, fit=ft.ImageFit.COVER),
+                    ft.Image(src=image_url, semantics_label=f"Portrait of {name}", width=100, height=100, border_radius=50, fit=ft.ImageFit.COVER),
                     ft.Text(field, size=Styles.EXPLANATION_FONT_SIZE, text_align=ft.TextAlign.CENTER, color=Styles.TEXT_COLOR),
                     Styles.build_button(github_user, ft.Icons.OPEN_IN_NEW, lambda e: self.open_github(github_url))
                 ],
@@ -76,6 +76,7 @@ class AboutView:
                     ft.Container(
                         content=ft.Image(
                             src="Group-1.JPG",
+                            semantics_label="The four team members",
                             fit=ft.ImageFit.CONTAIN,
                         ),
                         width=800,
@@ -100,6 +101,7 @@ class AboutView:
                     ft.Container(
                         content=ft.Image(
                             src="Group-2.JPG",
+                            semantics_label="The four team members",
                             fit=ft.ImageFit.CONTAIN,
                         ),
                         width=800,
