@@ -3,8 +3,8 @@
 Used by desktop runs (``frontend/src/handle_nutritional_info.py``), which call
 USDA directly with the key from the local environment. The public web build must
 not contain that key, so it asks the HackTheSnackDB API (``/api/nutrition``),
-which implements the same rules server-side (exact branded matches, otherwise the
-generic food of the same name, median of every nutrient). Keep both in sync.
+which implements the same rules server-side (the hand-checked generic food, otherwise
+exact branded matches, otherwise the generic food of the same name, median of every nutrient). Keep both in sync.
 
 USDA is the only external data service of the project.
 """
@@ -27,37 +27,90 @@ _STATES = {"raw", "fresh", "anhydrous"}
 #: Leading categories of generic names. Not "fat": "Fat, chicken" is not chicken.
 _CATEGORIES = {"spices", "nuts", "seeds", "leavening agents"}
 
-#: Common ingredients whose USDA name has other or more words, chosen by hand.
+#: Common ingredients and their generic USDA food, chosen by hand. They are looked up there
+#: first: branded foods of the same short name are often something else (chocolate "eggs",
+#: flavoured "water", herbs whose label rounds everything to 0).
 #: The API has the same list (HackTheSnackDB: FoodNames.java).
 USDA_NAMES = {
     "agave syrup": "Sweetener, syrup, agave",
     "apple juice concentrate": "Apple juice, frozen concentrate, unsweetened, undiluted, without added ascorbic acid",
     "apple puree": "Applesauce, canned, unsweetened, with added ascorbic acid",
+    "apricots": "Apricots, raw",
+    "banana": "Bananas, raw",
+    "bananas": "Bananas, raw",
+    "barley": "Barley, pearled, raw",
     "barley malt extract": "Syrups, malt",
+    "basil": "Spices, basil, dried",
+    "bay leaves": "Spices, bay leaf",
     "beef gelatin": "Gelatins, dry powder, unsweetened",
     "beef tallow": "Fat, beef tallow",
+    "beets": "Beets, raw",
     "black currants": "Currants, european black, raw",
+    "black pepper": "Spices, pepper, black",
     "carbonated water": "Beverages, carbonated, club soda",
+    "cardamom": "Spices, cardamom",
+    "carrots": "Carrots, raw",
+    "cashews": "Nuts, cashew nuts, raw",
+    "cherries": "Cherries, sweet, raw",
+    "chicken": "Chicken, broilers or fryers, meat only, raw",
+    "cayenne pepper": "Spices, pepper, red or cayenne",
+    "chili powder": "Spices, chili powder",
+    "chili pepper": "Peppers, hot chili, red, raw",
+    "chives": "Chives, raw",
     "chocolate liquor": "Baking chocolate, unsweetened, squares",
+    "cinnamon": "Spices, cinnamon, ground",
     "cloves": "Spices, cloves, ground",
+    "cocoa": "Cocoa, dry powder, unsweetened",
     "cocoa butter": "Oil, cocoa butter",
+    "cocoa powder": "Cocoa, dry powder, unsweetened",
+    "coconut": "Nuts, coconut meat, raw",
     "coriander": "Spices, coriander seed",
     "cumin": "Spices, cumin seed",
+    "curry powder": "Spices, curry powder",
     "dill": "Dill weed, fresh",
+    "egg": "Egg, whole, raw, fresh",
+    "eggs": "Egg, whole, raw, fresh",
     "fructose": "Sweeteners, tabletop, fructose, dry, powder",
+    "garlic": "Garlic, raw",
+    "garlic powder": "Spices, garlic powder",
+    "gelatin": "Gelatins, dry powder, unsweetened",
+    "ginger": "Ginger root, raw",
     "glucose syrup": "Syrups, corn, light",
     "gluten": "Vital wheat gluten",
+    "lecithin": "Oil, soybean lecithin",
+    "lemon": "Lemons, raw, without peel",
+    "lemon juice": "Lemon juice, raw",
+    "lime juice": "Lime juice, raw",
     "locust bean gum": "Gums, seed gums (includes locust bean, guar)",
     "malt extract": "Syrups, malt",
+    "mango": "Mangos, raw",
     "milk powder": "Milk, dry, whole, without added vitamin D",
-    "nutmeg": "Spices, nutmeg, ground",
+    "mint": "Peppermint, fresh",
+    "molasses": "Molasses",
+    "mushrooms": "Mushrooms, white, raw",
+    "mustard": "Mustard, prepared, yellow",
     "nougat": "Candies, nougat, with almonds",
+    "nutmeg": "Spices, nutmeg, ground",
+    "onion": "Onions, raw",
+    "onion powder": "Spices, onion powder",
+    "onions": "Onions, raw",
+    "oregano": "Spices, oregano, dried",
     "palm kernel oil": "Vegetable oil, palm kernel",
+    "paprika": "Spices, paprika",
+    "parsley": "Spices, parsley, dried",
+    "peaches": "Peaches, yellow, raw",
+    "peanuts": "Peanuts, all types, raw",
+    "pears": "Pears, raw",
+    "peas": "Peas, green, raw",
     "pectin": "Pectin, unsweetened, dry mix",
+    "pistachios": "Nuts, pistachio nuts, raw",
     "pork gelatin": "Gelatins, dry powder, unsweetened",
     "potato": "Potatoes, flesh and skin, raw",
     "potato flakes": "Potatoes, mashed, dehydrated, flakes without milk, dry form",
+    "red cabbage": "Cabbage, red, raw",
     "red wine": "Alcoholic beverage, wine, table, red",
+    "rosemary": "Spices, rosemary, dried",
+    "rye": "Rye grain",
     "shea butter": "Oil, sheanut",
     "sodium bicarbonate": "Leavening agents, baking soda",
     "soy": "Soybeans, mature seeds, raw",
@@ -65,12 +118,22 @@ USDA_NAMES = {
     "soy milk": "Soymilk, original and vanilla, unfortified",
     "soy protein": "Soy protein isolate",
     "soybeans": "Soybeans, mature seeds, raw",
+    "spelt flour": "Spelt, uncooked",
     "starch": "Cornstarch",
+    "tart cherries": "Cherries, sour, red, raw",
+    "thyme": "Spices, thyme, dried",
+    "tomato": "Tomatoes, red, ripe, raw, year round average",
+    "tomatoes": "Tomatoes, red, ripe, raw, year round average",
+    "tuna": "Fish, tuna, fresh, yellowfin, raw",
+    "turkey": "Turkey, whole, meat only, raw",
+    "turmeric": "Spices, turmeric, ground",
+    "vinegar": "Vinegar, distilled",
     "wheat": "Wheat, soft red winter",
     "wheat gluten": "Vital wheat gluten",
     "wheat protein": "Vital wheat gluten",
     "whey": "Whey, sweet, fluid",
     "whey powder": "Whey, sweet, dried",
+    "whey protein": "Beverages, Protein powder whey based",
     "white wine": "Alcoholic beverage, wine, table, white",
     "whole egg powder": "Egg, whole, dried",
     "whole grain rolled oats": "Cereals, oats, regular and quick, not fortified, dry",
@@ -85,6 +148,8 @@ BRANDED_NAMES = {
     "oat milk": "oatmilk",
     "pea protein": "organic pea protein powder",
     "psyllium husk": "whole psyllium husks",
+    "oil": "vegetable oil",
+    "rice flakes": "rice flake",
     "vanilla sugar": "vanilla sugar, vanilla",
 }
 
@@ -97,7 +162,9 @@ PURE_SUBSTANCES = {
     "lactose": (400.0, 100.0, 0.0, 0.0, 0.0),
     "maltodextrin": (400.0, 100.0, 0.0, 0.0, 0.0),
     "sorbitol": (240.0, 100.0, 0.0, 0.0, 0.0),
+    "glucose": (400.0, 100.0, 0.0, 0.0, 0.0),
     "inulin": (200.0, None, 0.0, 0.0, 0.0),
+    "cellulose": (200.0, None, 0.0, 0.0, 0.0),
     "citric acid": (300.0, None, 0.0, 0.0, 0.0),
     "lactic acid": (300.0, None, 0.0, 0.0, 0.0),
     "malic acid": (300.0, None, 0.0, 0.0, 0.0),
@@ -112,6 +179,7 @@ PURE_SUBSTANCES = {
     "sodium nitrite": (0.0, 0.0, 0.0, 0.0, 33320.0),
     "monosodium glutamate": (None, None, 0.0, None, 12290.0),
     "sodium benzoate": (None, None, 0.0, None, 15950.0),
+    "water": (0.0, 0.0, 0.0, 0.0, 0.0),
 }
 
 
@@ -178,17 +246,24 @@ def lookup_usda(ingredient_name: str, api_key: str | None) -> dict | None:
         return {"name": searched, **facts, "per": "100g"}
 
     query = ingredient_name.strip()
-    branded_name = BRANDED_NAMES.get(searched, query)
-    matches = [
-        food for food in _search(branded_name, api_key, "Branded", USDA_PAGE_SIZE)
-        if str(food.get("description", "")).strip().lower() == branded_name.lower()
-    ]
-    if not matches:
-        usda_name = USDA_NAMES.get(searched, query)
-        matches = [
-            food for food in _search(usda_name, api_key, "SR Legacy", USDA_GENERIC_PAGE_SIZE)
-            if same_food(usda_name, str(food.get("description", "")))
+    generic_name = USDA_NAMES.get(searched, query)
+
+    def generic_foods() -> list[dict]:
+        return [
+            food for food in _search(generic_name, api_key, "SR Legacy", USDA_GENERIC_PAGE_SIZE)
+            if same_food(generic_name, str(food.get("description", "")))
         ]
+
+    listed = searched in USDA_NAMES
+    matches = generic_foods() if listed else []
+    branded_name = BRANDED_NAMES.get(searched, query)
+    if not matches:
+        matches = [
+            food for food in _search(branded_name, api_key, "Branded", USDA_PAGE_SIZE)
+            if str(food.get("description", "")).strip().lower() == branded_name.lower()
+        ]
+    if not matches and not listed:
+        matches = generic_foods()
     if not matches:
         return None
 

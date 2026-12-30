@@ -2,6 +2,7 @@ import numpy as np
 
 from .input.constraints_preparation import prepare_constraints_dict
 from .algorithm_skipper import AlgorithmSkipper
+from .nutrition_targets import Targets
 
 
 class RecipeGenerator:
@@ -15,12 +16,14 @@ class RecipeGenerator:
     @staticmethod
     def generate_recipe(
         ingredient_input: dict[str, float | None],
+        targets: Targets | None = None,
     ) -> dict[str, dict[str, float]] | None:
         """
         Main function that decides how to process the ingredient data:
         - If the input matches a skip condition (e.g., only one ingredient, or sum is already 100%),
         it uses AlgorithmSkipper to return the result directly and skip all algorithm process.
-        - Otherwise, it runs the complete algorithm to generate the recipes.
+        - Otherwise, it runs the complete algorithm to generate the recipes. ``targets`` are
+        printed nutrition values that make some recipes more likely than others.
         """
 
         # Tries to skip the algorithm if possible (with the help of AlgorithmSkipper)
@@ -29,7 +32,7 @@ class RecipeGenerator:
             return skipped_result
 
         # Otherwise, runs the full algorithm
-        return RecipeGenerator.solve_with_mcmc(ingredient_input)
+        return RecipeGenerator.solve_with_mcmc(ingredient_input, targets)
 
     @staticmethod
     def solve_with_fallback(
@@ -127,6 +130,7 @@ class RecipeGenerator:
     @staticmethod
     def solve_with_mcmc(
         ingredient_input: dict[str, float | None],
+        targets: Targets | None = None,
     ) -> dict[str, dict[str, float]] | None:
         """
         Samples every recipe that is consistent with the label (see
@@ -137,7 +141,7 @@ class RecipeGenerator:
             from .algorithm.computation import Computation
 
             estimate = Computation.estimate(
-                prepare_constraints_dict(ingredient_input), len(ingredient_input)
+                prepare_constraints_dict(ingredient_input), len(ingredient_input), targets
             )
             if estimate is None:
                 print("⚠️ No recipe satisfies these values.")

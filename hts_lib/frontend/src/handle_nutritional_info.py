@@ -89,6 +89,18 @@ def get_nutrition_usda(ingredient_name: str, page: ft.Page | None = None):
     return nutrition_service.lookup_usda(ingredient_name, os.environ.get("USDA_API_KEY"))
 
 
+#: Facts already looked up in this visit, also "nothing found" (key: English name).
+_facts: dict[str, dict | None] = {}
+
+
+def nutrition_facts(ingredient_name: str, page: ft.Page | None = None) -> dict | None:
+    """Facts of an ingredient in any known language; every name is looked up only once."""
+    name = translate_to_english(ingredient_name)
+    if name not in _facts:
+        _facts[name] = get_nutrition_usda(name, page)
+    return _facts[name]
+
+
 #: The totals of a recipe: key of the data, icon, label, unit, decimals.
 NUTRIENTS = (
     ("kcal", "local_fire_department", "Energy", "kcal", 1),
@@ -161,11 +173,9 @@ class NutritionalInfoHandler:
         self.dialog.open = True
         self.page.update()
 
-        translated = translate_to_english(ingredient_name)
-
         data, failure = None, None
         try:
-            data = get_nutrition_usda(translated, self.page)
+            data = nutrition_facts(ingredient_name, self.page)
         except Exception as ex:
             failure = self._failure_message(ex)
 
@@ -208,7 +218,7 @@ class NutritionalInfoHandler:
             progress.value = f"Looking up ingredient {number} of {len(shares)}…"
             self.page.update()
             try:
-                facts[name] = get_nutrition_usda(translate_to_english(name), self.page)
+                facts[name] = nutrition_facts(name, self.page)
             except Exception as ex:
                 self.dialog.content = ft.Text(self._failure_message(ex))
                 self.page.update()

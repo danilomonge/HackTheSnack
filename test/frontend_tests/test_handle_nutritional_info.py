@@ -13,6 +13,11 @@ from backend import nutrition_service
 from frontend.src import handle_nutritional_info as nutrition_ui
 
 
+@pytest.fixture(autouse=True)
+def no_remembered_facts(monkeypatch):
+    monkeypatch.setattr(nutrition_ui, "_facts", {})
+
+
 class FakeResponse:
     def __init__(self, payload, status_code=200):
         self._payload = payload
@@ -74,7 +79,7 @@ def test_common_ingredients_are_searched_by_their_usda_name(monkeypatch):
 
     monkeypatch.setattr(nutrition_service.httpx, "get", fake_get)
     assert nutrition_service.lookup_usda("Cumin", "key")["kcal"] == 375.0
-    assert queries == ["Cumin", "Spices, cumin seed"]
+    assert queries == ["Spices, cumin seed"]  # branded foods are not asked
 
 
 def test_every_listed_name_belongs_to_an_ingredient_the_glossary_produces():
@@ -147,16 +152,16 @@ def _branded(description, kcal, fat, sodium):
 def test_lookup_usda_uses_the_median_of_all_exact_matches(monkeypatch):
     # The first exact hit is a heavily salted product; the median is representative.
     payload = {"foods": [
-        _branded("PEANUTS", 571, 39.3, 1390),
-        _branded("PEANUT BUTTER", 600, 50, 400),  # not an exact match: ignored
-        _branded("Peanuts", 567, 49.2, 18),
-        _branded("PEANUTS", 585, 46.4, 384),
+        _branded("PRETZELS", 571, 39.3, 1390),
+        _branded("PRETZEL STICKS", 600, 50, 400),  # not an exact match: ignored
+        _branded("Pretzels", 567, 49.2, 18),
+        _branded("PRETZELS", 585, 46.4, 384),
     ]}
     monkeypatch.setattr(nutrition_service.httpx, "get", lambda *a, **k: FakeResponse(payload))
 
-    data = nutrition_service.lookup_usda("peanuts", "key")
+    data = nutrition_service.lookup_usda("pretzels", "key")
 
-    assert data == {"name": "PEANUTS", "kcal": 571.0, "carbs": 20.0, "fat": 46.4, "protein": 25.0, "sodium": 384.0, "per": "100g"}
+    assert data == {"name": "PRETZELS", "kcal": 571.0, "carbs": 20.0, "fat": 46.4, "protein": 25.0, "sodium": 384.0, "per": "100g"}
 
 
 def test_lookup_usda_median_ignores_missing_nutrients(monkeypatch):

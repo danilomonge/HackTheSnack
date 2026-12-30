@@ -1,5 +1,6 @@
 import flet as ft
 from frontend.src.add_product_table.table_ui.ingredient_row_manager import IngredientRowManager
+from frontend.src.add_product_table.table_ui.nutrition_label_ui import NutritionLabelUI
 from frontend.src.add_product_table.logic.data_builder import IngredientDataBuilder
 from frontend.src.product_submit_handler import ProductSubmitHandler
 from frontend.src.styles import Styles
@@ -54,6 +55,8 @@ class ProductTableUI:
             self.page,
             on_user_input_change=self.on_user_input_change
         )
+
+        self.nutrition_label = NutritionLabelUI(page, on_change=self.on_user_input_change)
 
         self.search_button = Styles.build_button(
             text="Search",
@@ -173,6 +176,7 @@ class ProductTableUI:
         Clears the product name, all ingredient rows and the generated recipe.
         """
         self.ingredient_manager.clear_all()
+        self.nutrition_label.clear()
         self.result_dict = {}
         self.product_id = 0
         self.feedback.value = ""
@@ -185,17 +189,27 @@ class ProductTableUI:
         """
         if self.is_busy:
             return None
+        printed = self.nutrition_label.read()
+        if printed is None:
+            self._set_feedback("⚠️ Please check the marked nutrition values.", Styles.RED_COLOR)
+            self.disable_save_button()
+            return None
+        self.is_busy = True  # looking up the nutrition facts can take a while
         self.loading_indicator.visible = True
         self.page.update()
 
-        result = ProductSubmitHandler.handle_submit(
-            self.product_name,
-            self.ingredient_manager.ingredients,
-            self.feedback,
-            self.page,
-            self.store_submission_results,
-            self.loading_indicator
-        )
+        try:
+            result = ProductSubmitHandler.handle_submit(
+                self.product_name,
+                self.ingredient_manager.ingredients,
+                self.feedback,
+                self.page,
+                self.store_submission_results,
+                self.loading_indicator,
+                printed,
+            )
+        finally:
+            self.is_busy = False
 
         self.loading_indicator.visible = False
         self.is_submitted = bool(result)
@@ -253,6 +267,7 @@ class ProductTableUI:
             new_row = self.ingredient_manager.ingredients[-1]
             for read in (IngredientDataBuilder.get_name_input, IngredientDataBuilder.get_percent_input):
                 read(new_row).value = read(old_row).value  # type: ignore[union-attr]
+        self.nutrition_label.copy_from(other.nutrition_label)
         self.product_id = other.product_id
         self.ingredient_ids = other.ingredient_ids
         self.recipe_ids = other.recipe_ids
@@ -491,6 +506,8 @@ class ProductTableUI:
                         else ft.MainAxisAlignment.START,
                         scroll=None if Styles.is_compact(self.page) else ft.ScrollMode.AUTO,
                     ),
+                    self.nutrition_label.button,
+                    self.nutrition_label.box,
                     self.feedback,
                     self.build_table_buttons(),
                     ft.Container(
