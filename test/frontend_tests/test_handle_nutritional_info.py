@@ -77,10 +77,29 @@ def test_common_ingredients_are_searched_by_their_usda_name(monkeypatch):
     assert queries == ["Cumin", "Spices, cumin seed"]
 
 
-def test_every_usda_name_belongs_to_an_ingredient_the_glossary_produces():
+def test_every_listed_name_belongs_to_an_ingredient_the_glossary_produces():
     from backend.glossary import GERMAN_TO_ENGLISH
 
-    assert set(nutrition_service.USDA_NAMES) <= set(GERMAN_TO_ENGLISH.values())
+    names = [*nutrition_service.USDA_NAMES, *nutrition_service.BRANDED_NAMES, *nutrition_service.PURE_SUBSTANCES]
+    assert set(names) <= set(GERMAN_TO_ENGLISH.values())
+    assert len(names) == len(set(names))
+
+
+def test_pure_substances_need_no_request(monkeypatch):
+    monkeypatch.setattr(nutrition_service.httpx, "get", lambda *a, **k: pytest.fail("no request expected"))
+    assert nutrition_service.lookup_usda(" Dextrose ", "key") == {
+        "name": "dextrose", "kcal": 400.0, "carbs": 100.0, "fat": 0.0, "protein": 0.0, "sodium": 0.0, "per": "100g",
+    }
+    assert nutrition_service.lookup_usda("citric acid", "key")["carbs"] is None
+
+
+def test_some_ingredients_are_searched_by_their_branded_name(monkeypatch):
+    def fake_get(url, params=None, timeout=None):
+        assert (params["query"], params["dataType"]) == ("oatmilk", "Branded")
+        return FakeResponse({"foods": [{"description": "OATMILK", "foodNutrients": [{"nutrientName": "Energy", "value": 50}]}]})
+
+    monkeypatch.setattr(nutrition_service.httpx, "get", fake_get)
+    assert nutrition_service.lookup_usda("Oat milk", "key")["kcal"] == 50.0
 
 
 @pytest.mark.parametrize("ingredient, description, same", [
