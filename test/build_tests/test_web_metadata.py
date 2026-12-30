@@ -55,6 +55,21 @@ def test_existing_language_is_kept():
     assert '<html lang="de">' in web_metadata.patch_index(INDEX.replace("<html>", '<html lang="de">'), "x")
 
 
+def test_index_gets_a_link_preview_once():
+    metadata = {"name": "Snack & Co", "description": "Snacks", "url": "https://example.test/app/"}
+    patched = web_metadata.add_link_preview(INDEX, metadata)
+    head, body = patched.split("</head>")
+    assert '<link rel="canonical" href="https://example.test/app/">' in head
+    assert '<meta property="og:title" content="Snack &amp; Co">' in head
+    assert '<meta property="og:image" content="https://example.test/app/icons/Icon-512.png">' in head
+    assert body.startswith("<body>\n  <noscript><h1>Snack &amp; Co</h1>")
+    assert web_metadata.add_link_preview(patched, metadata) == patched
+
+
+def test_index_without_address_gets_no_link_preview():
+    assert web_metadata.add_link_preview(INDEX, {"name": "x", "description": "y", "url": ""}) == INDEX
+
+
 def test_manifest_gets_description_and_short_name():
     patched = web_metadata.patch_manifest(MANIFEST, "Snacks", "HackTheSnack")
     assert patched["description"] == "Snacks"

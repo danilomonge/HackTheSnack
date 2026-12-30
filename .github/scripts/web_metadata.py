@@ -4,6 +4,8 @@ Flet 0.28.3 passes the project description to its build template as
 ``description``, but the template reads ``project_description``. The published
 ``index.html`` therefore has an empty ``<meta name="description">`` (what search
 engines and link previews show) and ``manifest.json`` an empty description.
+Links shared in chats and social networks show no preview, because there are no
+Open Graph tags, and without JavaScript the page is blank.
 The manifest's ``short_name`` (the label under the installed app icon) is the
 package slug ``hack_the_snack``, and ``<html>`` has no ``lang`` attribute.
 
@@ -34,14 +36,14 @@ _HTML_WITHOUT_LANG = re.compile(r"<html(?![^>]*\blang=)", re.IGNORECASE)
 
 
 def read_metadata(pyproject_path: Path) -> dict[str, str]:
-    """``{"description", "name"}`` from pyproject.toml (``tool.flet.product`` is the display name)."""
+    """``{"description", "name", "url"}`` from pyproject.toml (``tool.flet.product`` is the display name)."""
     data = tomllib.loads(Path(pyproject_path).read_text(encoding="utf-8"))
     project = data.get("project", {})
     description = str(project.get("description") or "").strip()
     if not description:
         raise ValueError(f"{pyproject_path}: project.description is empty")
     name = str(data.get("tool", {}).get("flet", {}).get("product") or project.get("name") or "").strip()
-    return {"description": description, "name": name}
+    return {"description": description, "name": name, "url": str(project.get("urls", {}).get("Homepage") or "")}
 
 
 def patch_index(text: str, description: str, lang: str = LANG) -> str:
@@ -53,6 +55,27 @@ def patch_index(text: str, description: str, lang: str = LANG) -> str:
             raise ValueError("index.html has no <head>")
         patched = patched.replace("<head>", f"<head>\n  {tag}", 1)
     return _HTML_WITHOUT_LANG.sub(lambda _: f'<html lang="{lang}"', patched, count=1)
+
+
+def add_link_preview(text: str, metadata: dict[str, str]) -> str:
+    """Canonical address, Open Graph tags (link previews) and a text for browsers without JavaScript."""
+    url = metadata["url"]
+    if not url or 'property="og:title"' in text:
+        return text
+    name, description, url = (html.escape(metadata[key], quote=True) for key in ("name", "description", "url"))
+    image = f"{url.rstrip('/')}/icons/Icon-512.png"
+    tags = "\n".join([
+        f'  <link rel="canonical" href="{url}">',
+        '  <meta property="og:type" content="website">',
+        f'  <meta property="og:title" content="{name}">',
+        f'  <meta property="og:description" content="{description}">',
+        f'  <meta property="og:url" content="{url}">',
+        f'  <meta property="og:image" content="{image}">',
+        '  <meta name="twitter:card" content="summary">',
+    ])
+    text = text.replace("</head>", f"{tags}\n</head>", 1)
+    noscript = f"<noscript><h1>{name}</h1><p>{description}. Please turn on JavaScript to use the app.</p></noscript>"
+    return re.sub(r"<body[^>]*>", lambda match: f"{match.group(0)}\n  {noscript}", text, count=1)
 
 
 def patch_manifest(manifest: dict, description: str, name: str) -> dict:
@@ -84,7 +107,8 @@ def apply(pyproject_path: Path, web_dir: Path) -> None:
     web_dir = Path(web_dir)
 
     index_path = web_dir / "index.html"
-    index = patch_index(index_path.read_text(encoding="utf-8"), metadata["description"]).encode("utf-8")
+    index = patch_index(index_path.read_text(encoding="utf-8"), metadata["description"])
+    index = add_link_preview(index, metadata).encode("utf-8")
     index_path.write_bytes(index)
     hashes = {"index.html": _md5(index), "/": _md5(index)}
 

@@ -106,32 +106,32 @@ class RecipesView:
         self.recipes_row.controls.clear()
         
         for title in self.filtered_titles:
-            container = ft.GestureDetector(
-                content=ft.Container(
-                    content=ft.Column(
-                        controls=[
-                            ft.Image(
-                                src=random.choice(self.recipe_images),
-                                fit=ft.ImageFit.COVER,
-                            ),
-                            ft.Text(
-                                title, 
-                                size=18, 
-                                weight=ft.FontWeight.BOLD, 
-                                color=Styles.TEXT_COLOR,
-                                text_align=ft.TextAlign.CENTER,
-                            ),
-                        ],
-                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                    ),
-                    bgcolor=Styles.RECIPE_CONTAINER_COLOR,
-                    border_radius=Styles.BORDER_RADIUS,
-                    padding=10,
-                    margin=5,
-                    width=250,
-                    height=200,
+            # An ink Container can be reached and opened with the keyboard.
+            container = ft.Container(
+                content=ft.Column(
+                    controls=[
+                        ft.Image(
+                            src=random.choice(self.recipe_images),
+                            fit=ft.ImageFit.COVER,
+                        ),
+                        ft.Text(
+                            title, 
+                            size=18, 
+                            weight=ft.FontWeight.BOLD, 
+                            color=Styles.TEXT_COLOR,
+                            text_align=ft.TextAlign.CENTER,
+                        ),
+                    ],
+                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                 ),
-                on_tap=self.create_recipe_handler(title)
+                bgcolor=Styles.RECIPE_CONTAINER_COLOR,
+                border_radius=Styles.BORDER_RADIUS,
+                padding=10,
+                width=250,
+                height=200,
+                margin=5,
+                ink=True,
+                on_click=self.create_recipe_handler(title),
             )
             self.recipes_row.controls.append(container)
         self.page.update()

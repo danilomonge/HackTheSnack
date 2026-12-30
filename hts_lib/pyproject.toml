@@ -9,6 +9,7 @@ authors = [
   { name = "Emilio Ribelles" },
   { name = "Danilo Monge" },
 ]
+urls = { Homepage = "https://danilomonge.github.io/HackTheSnack/" }
 # Packages bundled into the app (also into the browser build, so keep it lean).
 # numpy matches the version Pyodide ships for the Flet web build.
 # NumPy is all the estimator needs (backend/algorithm/computation.py), so the
