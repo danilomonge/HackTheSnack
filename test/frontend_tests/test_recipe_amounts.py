@@ -2,8 +2,14 @@
 
 import pytest
 
+from backend.data_base_manager.product_details_manager import ProductDetailsManager
 from frontend.src.views import recipes_view
 from frontend.src.views.recipes_view import RecipesView, parse_total, scaled_amount
+
+@pytest.fixture(autouse=True)
+def no_details(monkeypatch):
+    monkeypatch.setattr(ProductDetailsManager, "find", staticmethod(lambda id_: {}))
+
 
 RECIPE = {"SUGAR": {"mean": 73.0, "variation": 0}, "SALT": {"mean": 27.0, "variation": 1.5}}
 
@@ -45,7 +51,7 @@ def test_typing_a_total_recalculates_the_ingredients(monkeypatch):
     view.recipe_titles = {"PEANUT BUTTER": 1}
     view.open_recipe_overlay(1)
     main = view.recipe_overlay.content.content.controls[1].content
-    field, amounts = main.controls[1], main.controls[2].content
+    field, amounts = main.controls[2], main.controls[3]
     assert _amounts(amounts.controls) == ["73.0g", "27.0g (±1.5g)"]
 
     field.value = "500"

@@ -13,7 +13,7 @@ Team project at the University of Tübingen by Katja Greiffenhagen, Jana Danner,
 | Page | What it does |
 |---|---|
 | **Recipe Generator** | Enter ingredients from most to least used. Fill in the percentages you know and leave the others empty. *Submit Product* estimates the unknown shares (mean ± variation) and draws a pie chart. The 🔍 icon shows USDA nutrition facts, *Nutrition of the whole recipe* adds them up. *Add Nutrition Label* takes the values printed on the package and estimates a recipe that matches them. Common German names are translated by a built-in glossary (offline); USDA is the only external data service. *Save* stores the recipe. *Search* loads the ingredients of a saved product. |
-| **Recipes** | Every saved product. Click a card to see its ingredients per 100 g or for any total amount. A version picker appears when the recipe was saved more than once. |
+| **Recipes** | Every saved product. Click a card to see its ingredients per 100 g or for any total amount. The account that saved a recipe can add a photo and a description, which everyone sees. A version picker appears when the recipe was saved more than once. |
 | **Statistics** | How the estimated share of each ingredient changed across saved versions of a product, or how one ingredient is used across all products. |
 | **About us** | The team and the project. |
 

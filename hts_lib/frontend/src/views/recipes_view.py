@@ -1,7 +1,9 @@
 import flet as ft
 import random
+from backend.data_base_manager.product_details_manager import ProductDetailsManager
 from backend.translation import Translation
 from frontend.src.styles import Styles
+from frontend.src.views.recipe_details_ui import RecipeDetailsUI
 
 
 DEFAULT_TOTAL = 100.0
@@ -30,6 +32,7 @@ class RecipesView:
         self.recipe_images = ["recipe_img.png"]
         self.recipe_overlay = None
         self.recipe_total = DEFAULT_TOTAL
+        self.photo_versions: dict[int, int] = {}
         self.search_text = ""
         self.filtered_titles = []
 
@@ -68,9 +71,33 @@ class RecipesView:
             )
             self.page.update()
             return
+        self.photo_versions = ProductDetailsManager.photo_versions()
         self.filtered_titles = [
             title for title in self.recipe_titles if self.search_text.lower() in title.lower()
         ]
+        self.update_recipe_containers()
+
+    def card_image(self, title: str) -> ft.Image:
+        """The photo of a recipe, or the general picture."""
+        recipe_id = self.recipe_titles.get(title)
+        placeholder = random.choice(self.recipe_images)
+        if recipe_id not in self.photo_versions:
+            return ft.Image(src=placeholder, fit=ft.ImageFit.COVER)
+        return ft.Image(
+            src=ProductDetailsManager.photo_url(recipe_id, self.photo_versions[recipe_id]),
+            width=230,
+            height=130,
+            fit=ft.ImageFit.COVER,
+            border_radius=Styles.BORDER_RADIUS,
+            error_content=ft.Image(src=placeholder, fit=ft.ImageFit.COVER),
+        )
+
+    def on_photo_change(self, recipe_id: int, version: int | None) -> None:
+        """The card in the list follows the photo that was changed in the dialog."""
+        if version is None:
+            self.photo_versions.pop(recipe_id, None)
+        else:
+            self.photo_versions[recipe_id] = version
         self.update_recipe_containers()
 
     def filter_recipes(self, query):
@@ -130,10 +157,7 @@ class RecipesView:
             container = ft.Container(
                 content=ft.Column(
                     controls=[
-                        ft.Image(
-                            src=random.choice(self.recipe_images),
-                            fit=ft.ImageFit.COVER,
-                        ),
+                        self.card_image(title),
                         ft.Text(
                             title, 
                             size=18, 
@@ -291,7 +315,7 @@ class RecipesView:
         )
         return field
 
-    def build_overlay_content(self, recipe_title, ingredients_controls, version_selector, recipe_data=None):
+    def build_overlay_content(self, recipe_title, ingredients_controls, version_selector, recipe_data=None, details=None):
         """
         Builds the content for the recipe overlay.
         Args:
@@ -299,21 +323,24 @@ class RecipesView:
             ingredients_controls (list): List of ingredient controls.
             version_selector (ft.Column): The version selector control. 
             recipe_data (dict): The shown recipe, to recalculate it for another total amount.
+            details (RecipeDetailsUI): Photo and description of the recipe.
         Returns:
             ft.Container: The complete overlay content as a Flet Container.
         """
 
         # Phones: everything stacked in one column that fits the screen.
         compact = Styles.is_compact(self.page)
-        ingredients_column = ft.Column(controls=ingredients_controls, spacing=2, scroll=ft.ScrollMode.ALWAYS)
+        ingredients_column = ft.Column(controls=ingredients_controls, spacing=2)
         main_content = ft.Container(
             content=ft.Column(
                 controls=[
+                    *([details.column] if details else []),
                     ft.Text("Ingredients:", size=20, weight=ft.FontWeight.BOLD, color=Styles.TEXT_COLOR),
                     *([self.build_total_field(recipe_data, ingredients_column)] if recipe_data else []),
-                    ft.Container(content=ingredients_column, height=270 if compact else 340)
+                    ingredients_column,
                 ],
                 spacing=10 if compact else 15,
+                scroll=ft.ScrollMode.ALWAYS,
             ),
             padding=ft.padding.only(top=10) if compact else 20,
             expand=True
@@ -339,6 +366,7 @@ class RecipesView:
         else:
             recipe_content = main_content
 
+        recipe_content.expand = True
         return ft.Container(
             content=ft.Column(
                 controls=[
@@ -412,8 +440,10 @@ class RecipesView:
             version_selector = self.create_version_selector(recipe_id, sorted_versions, selected_version)
 
         ingredients_controls = self.create_ingredients_list(recipe_data, self.recipe_total)
+        details = RecipeDetailsUI(self.page, recipe_id, recipe_title, self.on_photo_change)
+        details.load()
         self._show_overlay(
-            self.build_overlay_content(recipe_title, ingredients_controls, version_selector, recipe_data)
+            self.build_overlay_content(recipe_title, ingredients_controls, version_selector, recipe_data, details)
         )
 
     def _show_overlay(self, content):

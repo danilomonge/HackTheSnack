@@ -32,12 +32,17 @@ def url(path: str) -> str:
     return f"{get_user_management_url()}/{path.lstrip('/')}"
 
 
-def get(path: str, params: dict | None = None, timeout: float = REQUEST_TIMEOUT) -> httpx.Response:
-    return httpx.get(url(path), params=params, timeout=timeout)
-
-
 def _auth_headers() -> dict:
     return {"Authorization": f"Bearer {session.token()}"} if session.token() else {}
+
+
+def get(
+    path: str, params: dict | None = None, timeout: float = REQUEST_TIMEOUT, login: bool = False
+) -> httpx.Response:
+    """``login``: tell the API who asks, for answers that depend on it."""
+    if login and session.token():
+        return httpx.get(url(path), params=params, headers=_auth_headers(), timeout=timeout)
+    return httpx.get(url(path), params=params, timeout=timeout)
 
 
 def _checked(response: httpx.Response) -> httpx.Response:
