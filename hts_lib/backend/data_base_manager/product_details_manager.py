@@ -5,7 +5,7 @@ from backend.data_base_manager import api_client
 
 class ProductDetailsManager:
     """
-    API calls for the description and the photo of a product. Everyone can see
+    API calls for the description, the photo and the nutrition facts of a product. Everyone can see
     them, only the account that created the product can change them.
     """
 
@@ -26,6 +26,21 @@ class ProductDetailsManager:
             response = api_client.get("/product/photos")
             response.raise_for_status()
             return {int(id_): version for id_, version in api_client.json_data(response, {}).items()}
+        except Exception:
+            return {}
+
+    @staticmethod
+    def nutrition() -> dict[int, dict]:
+        """
+        Product id -> stored nutrition facts per 100 g of the newest recipe ({} if they
+        cannot be loaded): ``kcal, fat, carbs, protein, sodium`` (None if unknown),
+        ``incomplete`` (nutrients whose real value may be higher), ``missing``
+        (ingredients without data) and ``missingShare`` (their percentage).
+        """
+        try:
+            response = api_client.get("/product/nutrition")
+            response.raise_for_status()
+            return {int(id_): facts for id_, facts in api_client.json_data(response, {}).items()}
         except Exception:
             return {}
 
