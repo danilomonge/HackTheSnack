@@ -226,6 +226,65 @@ def test_web_without_proxy_returns_no_data(monkeypatch):
     assert nutrition_ui.get_nutrition_usda("salt") is None
 
 
+# ------------------------------------------------------------- whole recipe
+
+FACTS = {
+    "sugar": {"kcal": 400.0, "fat": 0.0, "carbs": 100.0, "protein": 0.0, "sodium": 0.0},
+    "peanuts": {"kcal": 600.0, "fat": 50.0, "carbs": 20.0, "protein": 25.0, "sodium": None},
+}
+
+
+def test_recipe_totals_weigh_each_ingredient_by_its_share():
+    totals = nutrition_ui.recipe_totals({"sugar": 25, "peanuts": 75}, FACTS)
+    assert totals["kcal"] == (550.0, True)
+    assert totals["fat"] == (37.5, True)
+    assert totals["sodium"] == (0.0, False)  # peanuts list no sodium: the real total may be higher
+
+
+def test_recipe_totals_with_an_unknown_ingredient_are_a_minimum():
+    totals = nutrition_ui.recipe_totals({"sugar": 50, "mystery": 50}, {**FACTS, "mystery": None})
+    assert totals["kcal"] == (200.0, False)
+    assert nutrition_ui.recipe_totals({"mystery": 100}, {"mystery": None})["kcal"] == (None, False)
+
+
+class DialogPage:
+    def __init__(self):
+        self.overlay = []
+
+    def update(self):
+        pass
+
+
+def _dialog_text(dialog) -> str:
+    def texts(control):
+        if getattr(control, "value", None):
+            yield control.value
+        for child in [*(getattr(control, "controls", None) or []), getattr(control, "content", None)]:
+            if child is not None:
+                yield from texts(child)
+    return "\n".join(texts(dialog.content))
+
+
+def test_recipe_dialog_shows_totals_and_what_is_missing(monkeypatch):
+    monkeypatch.setattr(nutrition_ui, "get_nutrition_usda", lambda name, page=None: FACTS.get(name))
+    handler = nutrition_ui.NutritionalInfoHandler(DialogPage())
+    handler.show_recipe_nutrition({"Zucker": 60.0, "mystery": 40.0})
+    text = _dialog_text(handler.dialog)
+    assert "Energy: at least 240.0 kcal" in text
+    assert "Fat: not available" in text
+    assert "no data found: mystery (40.0% of the product)" in text
+
+
+def test_recipe_dialog_reports_a_failed_lookup(monkeypatch):
+    def fail(name, page=None):
+        raise httpx.ConnectError("offline")
+
+    monkeypatch.setattr(nutrition_ui, "get_nutrition_usda", fail)
+    handler = nutrition_ui.NutritionalInfoHandler(DialogPage())
+    handler.show_recipe_nutrition({"sugar": 100.0})
+    assert "did not answer" in handler.dialog.content.value
+
+
 # ---------------------------------------------------------------- live APIs
 
 live_usda = pytest.mark.skipif(not os.getenv("LIVE_USDA_API_KEY"), reason="set LIVE_USDA_API_KEY to run")

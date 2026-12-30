@@ -4,12 +4,32 @@ from backend.translation import Translation
 from frontend.src.styles import Styles
 
 
+DEFAULT_TOTAL = 100.0
+MAX_TOTAL = 100_000.0
+
+
+def parse_total(text: str) -> float | None:
+    """The total amount in grams, or None if the text is no amount from 1 g to 100 kg."""
+    try:
+        total = float((text or "").strip().replace(",", "."))
+    except ValueError:
+        return None
+    return total if 1 <= total <= MAX_TOTAL else None
+
+
+def scaled_amount(percent: float, total: float) -> str:
+    """Grams of an ingredient in ``total`` grams of the product, e.g. ``182.5g``."""
+    grams = percent * total / 100
+    return f"{round(grams, 1 if total > DEFAULT_TOTAL else 2)}g"
+
+
 class RecipesView:
     def __init__(self, page: ft.Page):
         self.page = page
         self.recipe_titles = {}
         self.recipe_images = ["recipe_img.png"]
         self.recipe_overlay = None
+        self.recipe_total = DEFAULT_TOTAL
         self.search_text = ""
         self.filtered_titles = []
 
@@ -137,11 +157,12 @@ class RecipesView:
         self.page.update()
     
 
-    def create_ingredients_list(self, recipe_data):
+    def create_ingredients_list(self, recipe_data, total=DEFAULT_TOTAL):
         """
         Creates a list of ingredient controls for the recipe overlay.
         Args:
             recipe_data (dict): The recipe data containing ingredient statistics.
+            total (float): Grams of the whole recipe; the data is in grams per 100 g.
         Returns:
             list[ft.Container]: A list of Flet Container controls for each ingredient.
         """
@@ -166,9 +187,9 @@ class RecipesView:
             mean_amount = data["mean"]
             variation = data.get("variation", 0)
 
-            amount_text = f"{mean_amount}g"
+            amount_text = scaled_amount(mean_amount, total)
             if variation > 0:
-                amount_text += f" (±{variation}g)"
+                amount_text += f" (±{scaled_amount(variation, total)})"
 
             ingredients_controls.append(
                 ft.Container(
@@ -246,32 +267,51 @@ class RecipesView:
             spacing=10
         )
 
-    def build_overlay_content(self, recipe_title, ingredients_controls, version_selector):
+    def build_total_field(self, recipe_data, ingredients_column):
+        """
+        The field for the total amount; the ingredient list follows what is typed.
+        """
+        def on_change(e):
+            total = parse_total(field.value)
+            field.error_text = None if total else "1 to 100000 g"
+            if total:
+                self.recipe_total = total
+                ingredients_column.controls = self.create_ingredients_list(recipe_data, total)
+            self.page.update()
+
+        field = ft.TextField(
+            label="Total amount",
+            value=f"{self.recipe_total:g}",
+            suffix_text="g",
+            width=160,
+            dense=True,
+            keyboard_type=ft.KeyboardType.NUMBER,
+            on_change=on_change,
+            **Styles.input_style(),
+        )
+        return field
+
+    def build_overlay_content(self, recipe_title, ingredients_controls, version_selector, recipe_data=None):
         """
         Builds the content for the recipe overlay.
         Args:
             recipe_title (str): The title of the recipe.
             ingredients_controls (list): List of ingredient controls.
             version_selector (ft.Column): The version selector control. 
+            recipe_data (dict): The shown recipe, to recalculate it for another total amount.
         Returns:
             ft.Container: The complete overlay content as a Flet Container.
         """
 
         # Phones: everything stacked in one column that fits the screen.
         compact = Styles.is_compact(self.page)
+        ingredients_column = ft.Column(controls=ingredients_controls, spacing=2, scroll=ft.ScrollMode.ALWAYS)
         main_content = ft.Container(
             content=ft.Column(
                 controls=[
                     ft.Text("Ingredients:", size=20, weight=ft.FontWeight.BOLD, color=Styles.TEXT_COLOR),
-                    ft.Text("Per 100g:", size=16, weight=ft.FontWeight.BOLD, color=Styles.TEXT_COLOR),
-                    ft.Container(
-                        content=ft.Column(
-                            controls=ingredients_controls,
-                            spacing=2,
-                            scroll=ft.ScrollMode.ALWAYS
-                        ),
-                        height=300 if compact else 370
-                    )
+                    *([self.build_total_field(recipe_data, ingredients_column)] if recipe_data else []),
+                    ft.Container(content=ingredients_column, height=270 if compact else 340)
                 ],
                 spacing=10 if compact else 15,
             ),
@@ -309,7 +349,8 @@ class RecipesView:
                             Styles.icon_button(
                                 icon=ft.Icons.CLOSE,
                                 on_click=self.close_overlay,
-                                color=Styles.TEXT_COLOR
+                                color=Styles.TEXT_COLOR,
+                                tooltip="Close",
                             )
                         ],
                         alignment=ft.MainAxisAlignment.SPACE_BETWEEN
@@ -370,25 +411,21 @@ class RecipesView:
             recipe_data = versions_data[selected_version]
             version_selector = self.create_version_selector(recipe_id, sorted_versions, selected_version)
 
-        ingredients_controls = self.create_ingredients_list(recipe_data)
-        self._show_overlay(self.build_overlay_content(recipe_title, ingredients_controls, version_selector))
-
-    def _show_overlay(self, content):
-        """Replaces the open recipe dialog with one showing ``content``."""
-        if self.recipe_overlay:
-            self.close_overlay()
-
-        self.recipe_overlay = ft.AlertDialog(
-            modal=True,
-            content=content,
-            bgcolor=Styles.BOX_COLOR,
-            content_padding=0,
-            # Default insets (40 px per side) would leave too little room on phones.
-            inset_padding=ft.padding.symmetric(horizontal=12, vertical=24)
-            if Styles.is_compact(self.page) else None,
+        ingredients_controls = self.create_ingredients_list(recipe_data, self.recipe_total)
+        self._show_overlay(
+            self.build_overlay_content(recipe_title, ingredients_controls, version_selector, recipe_data)
         )
 
-        self.page.overlay.append(self.recipe_overlay)
+    def _show_overlay(self, content):
+        """Shows ``content`` in the recipe dialog (one dialog, reused for every recipe)."""
+        if self.recipe_overlay is None:
+            self.recipe_overlay = ft.AlertDialog(modal=True, bgcolor=Styles.BOX_COLOR, content_padding=0)
+            self.page.overlay.append(self.recipe_overlay)
+        self.recipe_overlay.content = content
+        # Default insets (40 px per side) would leave too little room on phones.
+        self.recipe_overlay.inset_padding = (
+            ft.padding.symmetric(horizontal=12, vertical=24) if Styles.is_compact(self.page) else None
+        )
         self.recipe_overlay.open = True
         self.page.update()
 

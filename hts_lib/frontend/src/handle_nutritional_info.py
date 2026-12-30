@@ -89,6 +89,36 @@ def get_nutrition_usda(ingredient_name: str, page: ft.Page | None = None):
     return nutrition_service.lookup_usda(ingredient_name, os.environ.get("USDA_API_KEY"))
 
 
+#: The totals of a recipe: key of the data, icon, label, unit, decimals.
+NUTRIENTS = (
+    ("kcal", "local_fire_department", "Energy", "kcal", 1),
+    ("fat", "lunch_dining", "Fat", "g", 1),
+    ("carbs", "ramen_dining", "Carbohydrates", "g", 1),
+    ("protein", "egg", "Protein", "g", 1),
+    ("sodium", "science", "Sodium", "mg", 0),
+)
+
+
+def recipe_totals(shares: dict[str, float], facts: dict[str, dict | None]) -> dict[str, tuple[float | None, bool]]:
+    """
+    Nutrition facts of 100 g of a product.
+
+    Args:
+        shares: percentage of each ingredient.
+        facts: the nutrition facts per 100 g of each ingredient, None if unknown.
+
+    Returns:
+        For each nutrient the sum (None if no ingredient has a value) and whether
+        it is complete. If an ingredient has no value, the real total may be higher.
+    """
+    totals = {}
+    for key, *_ in NUTRIENTS:
+        values = [((facts.get(name) or {}).get(key), share) for name, share in shares.items() if share > 0]
+        known = [value * share / 100 for value, share in values if value is not None]
+        totals[key] = (sum(known) if known else None, len(known) == len(values))
+    return totals
+
+
 class NutritionalInfoHandler:
     """
     Shows the nutrition facts of one ingredient in a dialog.
@@ -157,6 +187,61 @@ class NutritionalInfoHandler:
             self._render_nutrition_result(ingredient_name, amount, data)
 
         self.page.update()
+
+    def show_recipe_nutrition(self, shares: dict[str, float]):
+        """
+        Shows the nutrition facts of the whole recipe: every ingredient is looked
+        up and counted with its share.
+
+        Args:
+            shares (dict): Percentage of each ingredient.
+        """
+        self.dialog.title = ft.Text("Nutrition of the whole recipe 🌱", size=15, weight=ft.FontWeight.BOLD)
+        progress = ft.Text()
+        self.dialog.content = ft.Row(
+            [ft.ProgressRing(width=16, height=16, stroke_width=2, color=Styles.TEXT_COLOR), progress],
+            tight=True,
+        )
+        self.dialog.open = True
+        facts = {}
+        for number, name in enumerate(shares, start=1):
+            progress.value = f"Looking up ingredient {number} of {len(shares)}…"
+            self.page.update()
+            try:
+                facts[name] = get_nutrition_usda(translate_to_english(name), self.page)
+            except Exception as ex:
+                self.dialog.content = ft.Text(self._failure_message(ex))
+                self.page.update()
+                return
+        self._render_recipe_totals(shares, facts)
+        self.page.update()
+
+    def _render_recipe_totals(self, shares: dict[str, float], facts: dict[str, dict | None]):
+        missing = [name for name in shares if not facts.get(name)]
+        if len(missing) == len(shares):
+            self.dialog.content = ft.Text("😕 Sorry, we couldn't find any information for these ingredients.")
+            return
+        totals = recipe_totals(shares, facts)
+        rows = [ft.Text("100g of the product contain approximately:", weight=ft.FontWeight.BOLD, size=14)]
+        for key, icon, label, unit, digits in NUTRIENTS:
+            value, complete = totals[key]
+            if not complete and not value:
+                value = None  # "at least 0" says nothing
+            at_least = "" if complete or value is None else "at least "
+            rows.append(self._row(icon, f"{label}: {at_least}{_amount(value, unit, digits=digits)}"))
+        if missing:
+            share = sum(shares[name] for name in missing)
+            rows.append(ft.Text(f"Not included, no data found: {', '.join(missing)} ({share:.1f}% of the product).", size=13))
+        rows.append(
+            ft.Text(
+                "Calculated from the estimated amounts. We do not guarantee the accuracy of this data.",
+                size=11,
+                color=Styles.TEXT_COLOR,
+            )
+        )
+        self.dialog.content = ft.Container(
+            width=360, padding=8, content=ft.Column(rows, spacing=8, tight=True, scroll=ft.ScrollMode.AUTO)
+        )
 
     @staticmethod
     def _failure_message(ex: Exception) -> str:
