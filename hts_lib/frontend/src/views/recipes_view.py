@@ -4,6 +4,7 @@ from backend.data_base_manager.product_details_manager import ProductDetailsMana
 from backend.translation import Translation
 from frontend.src.styles import Styles
 from frontend.src.views.recipe_details_ui import RecipeDetailsUI
+from frontend.src.views.recipe_nutrition_ui import SORT_ORDERS, RecipeNutritionUI, amount, sort_titles
 
 
 DEFAULT_TOTAL = 100.0
@@ -33,6 +34,8 @@ class RecipesView:
         self.recipe_overlay = None
         self.recipe_total = DEFAULT_TOTAL
         self.photo_versions: dict[int, int] = {}
+        self.nutrition: dict[int, dict] = {}
+        self.sort_order = next(iter(SORT_ORDERS))
         self.search_text = ""
         self.filtered_titles = []
 
@@ -72,10 +75,12 @@ class RecipesView:
             self.page.update()
             return
         self.photo_versions = ProductDetailsManager.photo_versions()
-        self.filtered_titles = [
-            title for title in self.recipe_titles if self.search_text.lower() in title.lower()
-        ]
-        self.update_recipe_containers()
+        self.nutrition = ProductDetailsManager.nutrition()
+        self.filter_recipes(self.search_text)
+
+    def sort_recipes(self, order: str) -> None:
+        self.sort_order = order
+        self.filter_recipes(self.search_text)
 
     def card_image(self, title: str) -> ft.Image:
         """The photo of a recipe, or the general picture."""
@@ -91,6 +96,12 @@ class RecipesView:
             border_radius=Styles.BORDER_RADIUS,
             error_content=ft.Image(src=placeholder, fit=ft.ImageFit.COVER),
         )
+
+    def card_calories(self, title: str) -> list[ft.Control]:
+        facts = self.nutrition.get(self.recipe_titles.get(title), {})
+        if facts.get("kcal") is None:
+            return []
+        return [ft.Text(f"{amount(facts, 'kcal')} per 100 g", size=13, color=Styles.TEXT_COLOR)]
 
     def on_photo_change(self, recipe_id: int, version: int | None) -> None:
         """The card in the list follows the photo that was changed in the dialog."""
@@ -108,10 +119,8 @@ class RecipesView:
         """
         self.search_text = query
         query_lower = query.lower()
-        self.filtered_titles = [
-            title for title in self.recipe_titles
-            if query_lower in title.lower()
-        ]
+        titles = [title for title in self.recipe_titles if query_lower in title.lower()]
+        self.filtered_titles = sort_titles(titles, self.recipe_titles, self.nutrition, self.sort_order)
         self.update_recipe_containers()
 
     def get_recipe_title_by_id(self, recipe_id):
@@ -164,15 +173,19 @@ class RecipesView:
                             weight=ft.FontWeight.BOLD, 
                             color=Styles.TEXT_COLOR,
                             text_align=ft.TextAlign.CENTER,
+                            max_lines=2,
+                            overflow=ft.TextOverflow.ELLIPSIS,
                         ),
+                        *self.card_calories(title),
                     ],
+                    spacing=4,
                     horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                 ),
                 bgcolor=Styles.RECIPE_CONTAINER_COLOR,
                 border_radius=Styles.BORDER_RADIUS,
                 padding=10,
                 width=250,
-                height=200,
+                height=225 if self.nutrition else 200,
                 margin=5,
                 ink=True,
                 on_click=self.create_recipe_handler(title),
@@ -315,7 +328,8 @@ class RecipesView:
         )
         return field
 
-    def build_overlay_content(self, recipe_title, ingredients_controls, version_selector, recipe_data=None, details=None):
+    def build_overlay_content(self, recipe_title, ingredients_controls, version_selector, recipe_data=None, details=None,
+                              nutrition=None):
         """
         Builds the content for the recipe overlay.
         Args:
@@ -324,6 +338,7 @@ class RecipesView:
             version_selector (ft.Column): The version selector control. 
             recipe_data (dict): The shown recipe, to recalculate it for another total amount.
             details (RecipeDetailsUI): Photo and description of the recipe.
+            nutrition (RecipeNutritionUI): Stored nutrition facts of the recipe.
         Returns:
             ft.Container: The complete overlay content as a Flet Container.
         """
@@ -334,12 +349,20 @@ class RecipesView:
         main_content = ft.Container(
             content=ft.Column(
                 controls=[
-                    *([details.column] if details else []),
-                    ft.Text("Ingredients:", size=20, weight=ft.FontWeight.BOLD, color=Styles.TEXT_COLOR),
-                    *([self.build_total_field(recipe_data, ingredients_column)] if recipe_data else []),
-                    ingredients_column,
+                    ft.Container(
+                        content=ft.Column(
+                            controls=[
+                                *([details.column] if details else []),
+                                ft.Text("Ingredients:", size=20, weight=ft.FontWeight.BOLD, color=Styles.TEXT_COLOR),
+                                *([self.build_total_field(recipe_data, ingredients_column)] if recipe_data else []),
+                                ingredients_column,
+                                *([nutrition.column] if nutrition else []),
+                            ],
+                            spacing=10 if compact else 15,
+                        ),
+                        padding=ft.padding.only(right=14),  # room for the scroll bar
+                    )
                 ],
-                spacing=10 if compact else 15,
                 scroll=ft.ScrollMode.ALWAYS,
             ),
             padding=ft.padding.only(top=10) if compact else 20,
@@ -442,16 +465,26 @@ class RecipesView:
         ingredients_controls = self.create_ingredients_list(recipe_data, self.recipe_total)
         details = RecipeDetailsUI(self.page, recipe_id, recipe_title, self.on_photo_change)
         details.load()
+        nutrition = None
+        # The stored values belong to the newest version.
+        if recipe_id in self.nutrition and (not sorted_versions or selected_version == sorted_versions[0]):
+            nutrition = RecipeNutritionUI(self.page, recipe_id, self.recipe_titles, self.nutrition)
         self._show_overlay(
-            self.build_overlay_content(recipe_title, ingredients_controls, version_selector, recipe_data, details)
+            self.build_overlay_content(
+                recipe_title, ingredients_controls, version_selector, recipe_data, details, nutrition
+            )
         )
 
     def _show_overlay(self, content):
         """Shows ``content`` in the recipe dialog (one dialog, reused for every recipe)."""
         if self.recipe_overlay is None:
-            self.recipe_overlay = ft.AlertDialog(modal=True, bgcolor=Styles.BOX_COLOR, content_padding=0)
+            # Only the inside of this container is exchanged: if the content of the dialog itself
+            # changes while it opens (very fast answers), Flet shows an empty dialog.
+            self.recipe_overlay = ft.AlertDialog(
+                modal=True, bgcolor=Styles.BOX_COLOR, content_padding=0, content=ft.Container()
+            )
             self.page.overlay.append(self.recipe_overlay)
-        self.recipe_overlay.content = content
+        self.recipe_overlay.content.content = content
         # Default insets (40 px per side) would leave too little room on phones.
         self.recipe_overlay.inset_padding = (
             ft.padding.symmetric(horizontal=12, vertical=24) if Styles.is_compact(self.page) else None
@@ -504,10 +537,27 @@ class RecipesView:
             cursor_color=Styles.TEXT_COLOR
         )
 
+        sort_field = ft.Dropdown(
+            label="Sort by",
+            value=self.sort_order,
+            options=[ft.dropdown.Option(order) for order in SORT_ORDERS],
+            width=300,
+            border_color=Styles.INPUT_BORDER_COLOR,
+            border_radius=Styles.BORDER_RADIUS,
+            label_style=ft.TextStyle(color=Styles.TEXT_COLOR),
+            text_style=ft.TextStyle(color=Styles.TEXT_COLOR),
+            on_change=lambda e: self.sort_recipes(e.control.value),
+        )
+
         column_content = ft.Column(
             controls=[
                 Styles.build_title("All Recipes"),
-                search_field,
+                ft.Row(
+                    [search_field, sort_field],
+                    alignment=ft.MainAxisAlignment.CENTER,
+                    wrap=True,
+                    run_spacing=10,
+                ),
                 ft.Container(
                     content=Styles.build_explanation(
                         "Here you can find every saved recipe, from all accounts.\n"

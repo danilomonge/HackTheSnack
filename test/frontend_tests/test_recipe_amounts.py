@@ -50,7 +50,7 @@ def test_typing_a_total_recalculates_the_ingredients(monkeypatch):
     view = RecipesView(page)
     view.recipe_titles = {"PEANUT BUTTER": 1}
     view.open_recipe_overlay(1)
-    main = view.recipe_overlay.content.content.controls[1].content
+    main = view.recipe_overlay.content.content.content.controls[1].content.controls[0].content
     field, amounts = main.controls[2], main.controls[3]
     assert _amounts(amounts.controls) == ["73.0g", "27.0g (±1.5g)"]
 
