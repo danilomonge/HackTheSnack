@@ -6,6 +6,7 @@ import pytest
 
 from backend.data_base_manager import api_client
 from backend.data_base_manager.product_details_manager import ProductDetailsManager
+from frontend.src.views import recipes_view
 from frontend.src.views.recipe_nutrition_ui import RecipeNutritionUI, amount
 from frontend.src.views.recipes_view import RecipesView
 
@@ -89,3 +90,29 @@ def test_the_list_works_without_nutrition_facts(monkeypatch):
     answer = SimpleNamespace(raise_for_status=lambda: None, json=lambda: {"data": {"3": NUTRITION[3]}})
     monkeypatch.setattr(api_client.httpx, "get", lambda url, params=None, timeout=None: answer)
     assert ProductDetailsManager.nutrition() == {3: NUTRITION[3]}
+
+
+def test_recipes_appear_before_photos_and_calories_arrive(monkeypatch):
+    view = recipes_view.RecipesView(SimpleNamespace(update=lambda: None, width=1200))  # type: ignore[arg-type]
+    seen = []
+    monkeypatch.setattr(recipes_view.Translation, "collect_product_dict", lambda raise_errors: {"COLA": 1})
+    monkeypatch.setattr(recipes_view.ProductDetailsManager, "photo_versions",
+                        lambda: seen.append(len(view.recipes_row.controls)) or {})
+    monkeypatch.setattr(recipes_view.ProductDetailsManager, "nutrition", lambda: {})
+    view.load_recipes()
+    assert seen == [1]
+
+
+def test_failed_list_can_be_loaded_again(monkeypatch):
+    def offline(raise_errors):
+        raise OSError
+
+    view = recipes_view.RecipesView(SimpleNamespace(update=lambda: None, width=1200))  # type: ignore[arg-type]
+    monkeypatch.setattr(recipes_view.Translation, "collect_product_dict", offline)
+    view.load_recipes()
+    button = view.recipes_row.controls[0].controls[1]  # type: ignore[attr-defined]
+    monkeypatch.setattr(recipes_view.Translation, "collect_product_dict", lambda raise_errors: {"COLA": 1})
+    monkeypatch.setattr(recipes_view.ProductDetailsManager, "photo_versions", dict)
+    monkeypatch.setattr(recipes_view.ProductDetailsManager, "nutrition", dict)
+    button.on_click(None)
+    assert view.filtered_titles == ["COLA"]

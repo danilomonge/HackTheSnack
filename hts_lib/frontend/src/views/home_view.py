@@ -15,7 +15,7 @@ class HomeView:
         # and leaves room for the title on a phone held sideways.
         drawing = [
             ft.Image(
-                src="bg_test.png",
+                src="bg_test.webp",
                 height=min((width - 20) * 9 / 16, (self.page.height or 800) * 0.45),
                 fit=ft.ImageFit.CONTAIN,
                 exclude_from_semantics=True,
@@ -70,7 +70,7 @@ class HomeView:
             controls=[
                 ft.Container(
                     image=None if is_narrow else ft.DecorationImage(
-                        src="bg_test.png",
+                        src="bg_test.webp",
                         fit=ft.ImageFit.COVER,
                         alignment=ft.Alignment(0, -0.24),
                     ),
