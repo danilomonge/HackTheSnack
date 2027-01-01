@@ -328,7 +328,7 @@ def test_has_product_name():
     name_input = TestField("")
     result = InputValidator._has_product_name(name_input, message, page) # type: ignore[arg-type]
     assert result is False
-    assert message.value == "⚠️ Please enter a product name."
+    assert message.value == "Please enter a product name."
     assert message.color == Styles.RED_COLOR
     assert page.updated
 
@@ -338,7 +338,7 @@ def test_has_product_name():
     name_input = TestField("   \n\t  ")
     result = InputValidator._has_product_name(name_input, message, page) # type: ignore[arg-type]
     assert result is False
-    assert message.value == "⚠️ Please enter a product name."
+    assert message.value == "Please enter a product name."
     assert message.color == Styles.RED_COLOR
     assert page.updated
 
@@ -348,7 +348,7 @@ def test_has_product_name():
     name_input = TestField(None)
     result = InputValidator._has_product_name(name_input, message, page) # type: ignore[arg-type]
     assert result is False
-    assert message.value == "⚠️ Please enter a product name."
+    assert message.value == "Please enter a product name."
     assert message.color == Styles.RED_COLOR
     assert page.updated
 
@@ -440,7 +440,7 @@ def test_validate_ingredient_names_and_values():
     total, percentages = InputValidator._validate_ingredient_names_and_values(rows, message, page) # type: ignore[arg-type]
     assert total == 0.0
     assert percentages is None
-    assert message.value.startswith("⚠️ One or more ingredients are missing a name")
+    assert message.value.startswith("One or more ingredients are missing a name")
     assert message.color == Styles.RED_COLOR
     assert page.updated
 
@@ -451,7 +451,7 @@ def test_validate_ingredient_names_and_values():
     total, percentages = InputValidator._validate_ingredient_names_and_values(rows, message, page) # type: ignore[arg-type]
     assert total == 0.0
     assert percentages is None
-    assert message.value.startswith("⚠️ One or more ingredients are missing a name")
+    assert message.value.startswith("One or more ingredients are missing a name")
     assert message.color == Styles.RED_COLOR
     assert page.updated
 
@@ -462,7 +462,7 @@ def test_validate_ingredient_names_and_values():
     total, percentages = InputValidator._validate_ingredient_names_and_values(rows, message, page) # type: ignore[arg-type]
     assert total == 0.0
     assert percentages is None
-    assert message.value.startswith("⚠️ One or more ingredients are missing a name")
+    assert message.value.startswith("One or more ingredients are missing a name")
     assert message.color == Styles.RED_COLOR
     assert page.updated
 
@@ -508,7 +508,7 @@ def test_check_total_not_exceed_100():
     page = TestPage()
     result = InputValidator._check_total_not_exceed_100(100.01, message, page) # type: ignore[arg-type]
     assert result is False
-    assert "⚠️ Total percentage is" in message.value
+    assert "Total percentage is" in message.value
     assert message.color == Styles.RED_COLOR
     assert page.updated
 
@@ -687,7 +687,7 @@ def test_check_remaining_space_is_enough():
     rows = [TestRow("90"), TestRow(""), TestRow("20")]  # remaining = 10, needed = 20
     result = InputValidator._check_remaining_space_is_enough(rows, message, page) # type: ignore[arg-type]
     assert result is False
-    assert message.value.startswith("⚠️ Error 101:")
+    assert message.value.startswith("Error 101:")
     assert message.color == Styles.RED_COLOR
     assert page.updated
 
@@ -770,7 +770,7 @@ def test_check_no_empty_if_total_is_100():
     rows = [TestRow("70"), TestRow("30"), TestRow("")]
     result = InputValidator._check_no_empty_if_total_is_100(rows, message, page) # type: ignore[arg-type]
     assert result is False
-    assert message.value.startswith("⚠️ Error 102")
+    assert message.value.startswith("Error 102")
     assert page.updated
 
     # Case 3: total < 100, with empty fields → valid
@@ -832,7 +832,7 @@ def test_check_duplicate_ingredient_names():
     rows = [TestRow("Salt"), TestRow("Salt")]
     result = InputValidator._check_duplicate_ingredient_names(rows, message, page) # type: ignore[arg-type]
     assert result is False
-    assert message.value.startswith("⚠️ Ingredient names cannot be repeated.")
+    assert message.value.startswith("Ingredient names cannot be repeated.")
     assert page.updated
 
     # Case 3: same name but different casing → invalid

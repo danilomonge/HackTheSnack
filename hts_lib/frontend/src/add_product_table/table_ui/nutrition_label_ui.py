@@ -24,7 +24,7 @@ class NutritionLabelUI:
                 suffix_text=unit,
                 width=150,
                 dense=True,
-                keyboard_type=ft.KeyboardType.NUMBER,
+                keyboard_type=ft.KeyboardType.TEXT,  # NUMBER opens a keyboard without a decimal point on iPhones.
                 on_change=on_change,
                 **Styles.input_style(),
             )

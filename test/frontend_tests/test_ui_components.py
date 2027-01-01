@@ -99,7 +99,7 @@ def test_submit_with_valid_data():
     perc_field.value = "100"
     
     ui.on_submit_click()
-    assert ui.feedback.value == "✅ Product is valid. Recipe generated!"
+    assert ui.feedback.value == "Product is valid. Recipe generated!"
 
 def _fill_row(ui, page, name, percentage):
     ui.ingredient_manager.add_ingredient_row(page)  # type: ignore[arg-type]
@@ -179,7 +179,7 @@ def test_save_reports_success_and_stays_disabled(monkeypatch):
 
     assert ui.on_save_recipe_click(None) is True
     assert saved == {"name": "Peanut Butter", "ingredients": ["Peanuts", "Salt"]}
-    assert ui.feedback.value.startswith("✅")
+    assert ui.feedback.value.startswith("Recipe for “Peanut Butter” saved.")
     assert ui.product_id == 7 and ui.recipe_ids == [10, 11]
     assert ui.save_button.disabled is True
 

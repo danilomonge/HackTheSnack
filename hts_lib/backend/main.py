@@ -30,7 +30,7 @@ def main():
     end = time.perf_counter()
     duration = end - start
     
-    print(f"\n🕒 Execution time (generate_recipe): {duration:.6f} seconds\n")
+    print(f"\nExecution time (generate_recipe): {duration:.6f} seconds\n")
 
     if calculated_ingredients_dict:
         for name, data in calculated_ingredients_dict.items():

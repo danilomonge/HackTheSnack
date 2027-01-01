@@ -59,17 +59,17 @@ class AccountView:
         username = (self.username.value or "").strip()
         password = self.password.value or ""
         if not username or not password:
-            self._show("⚠️ Enter a user name and a password.")
+            self._show("Enter a user name and a password.")
             return
-        self._show("⏳ One moment… The server may need up to a minute to wake up.", Styles.TEXT_COLOR)
+        self._show("One moment… The server may need up to a minute to wake up.", Styles.TEXT_COLOR)
         try:
             response = api_client.account(action, {"username": username, "password": password})
             body = response.json()
         except Exception:
-            self._show("⚠️ The server is offline or still starting up. Please try again.")
+            self._show("The server is offline or still starting up. Please try again.")
             return
         if response.status_code not in (200, 201):
-            self._show(f"❌ {body.get('detail', 'That did not work. Please try again.')}")
+            self._show(f"{body.get('detail', 'That did not work. Please try again.')}")
             return
         session.start(body["token"], body["username"])
         self._changed()

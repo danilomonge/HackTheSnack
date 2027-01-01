@@ -119,11 +119,11 @@ class ProductTableUI:
         from frontend.src.product_action_handler import ProductActionHandler
 
         if not (self.product_name.value or "").strip():
-            self._set_feedback("⚠️ Please enter a product name to search.", Styles.RED_COLOR)
+            self._set_feedback("Please enter a product name to search.", Styles.RED_COLOR)
             self.page.update()
             return
 
-        self._start_busy("⏳ Searching… The database may need up to a minute to wake up.")
+        self._start_busy("Searching… The database may need up to a minute to wake up.")
         try:
             found = ProductActionHandler.check_if_product_exists(self.product_name, self.feedback, self.page)
         finally:
@@ -140,7 +140,7 @@ class ProductTableUI:
     def _on_autofill_confirmed(self):
         from frontend.src.product_action_handler import ProductActionHandler
 
-        self._start_busy("⏳ Loading the saved ingredients…")
+        self._start_busy("Loading the saved ingredients…")
         try:
             filled = ProductActionHandler.handle_search_and_fill(
                 self.product_name,
@@ -161,7 +161,7 @@ class ProductTableUI:
         self.page.update()
 
     def _on_autofill_cancelled(self):
-        self._set_feedback("✅ Product found. Only the account that created it can save a new version.", Styles.GREEN_COLOR)
+        self._set_feedback("Product found. Only the account that created it can save a new version.", Styles.GREEN_COLOR)
         self.page.update()
 
     def on_add_click(self):
@@ -191,7 +191,7 @@ class ProductTableUI:
             return None
         printed = self.nutrition_label.read()
         if printed is None:
-            self._set_feedback("⚠️ Please check the marked nutrition values.", Styles.RED_COLOR)
+            self._set_feedback("Please check the marked nutrition values.", Styles.RED_COLOR)
             self.disable_save_button()
             return None
         self.is_busy = True  # looking up the nutrition facts can take a while
@@ -226,7 +226,7 @@ class ProductTableUI:
             return None
         from frontend.src.product_action_handler import ProductActionHandler
 
-        self._start_busy("⏳ Saving… The database may need up to a minute to wake up.")
+        self._start_busy("Saving… The database may need up to a minute to wake up.")
         try:
             success, message = ProductActionHandler.handle_save_new_recipe(
                 self.product_name, self.result_dict, self.store_submission_results
@@ -373,12 +373,12 @@ class ProductTableUI:
                 ft.Divider(height=12, color="transparent"),
                 Styles.build_explanation_subtitle("Explanation of errors"),
                 ft.Divider(height=6, color="transparent"),
-                Styles.build_explanation_subtitle("⚠️ Error 101:"),
+                Styles.build_explanation_subtitle("Error 101:"),
                 Styles.build_explanation(
                     "There is not enough space left for the empty fields based on the values that follow them. Please lower the values that come after empty fields."
                 ),
                 ft.Divider(height=4, color="transparent"),
-                Styles.build_explanation_subtitle("⚠️ Error 102:"),
+                Styles.build_explanation_subtitle("Error 102:"),
                 Styles.build_explanation(
                     "The total is already 100%, but there are still empty ingredient values. Please reduce one or more percentages."
                 ),
@@ -423,11 +423,11 @@ class ProductTableUI:
                     ),
                     ft.Container(
                         content=ft.Text("Percentage", weight=ft.FontWeight.BOLD, size=18, color=Styles.TABLE_HEADER_FONT_COLOR),
-                        width=194,
+                        width=228,
                         alignment=ft.alignment.center,
                         padding=5,
                     ),
-                    ft.Container(width=32),
+                    ft.Container(width=Styles.TOUCH_TARGET),
                 ],
                 alignment=ft.MainAxisAlignment.CENTER,
                 spacing=20,
@@ -488,7 +488,7 @@ class ProductTableUI:
         input_section = ft.Container(
             content=ft.Column(
                 [
-                    Styles.build_title("Analyze a product"),
+                    Styles.build_title("Analyze a product", self.page),
                     self.build_name_input(),
                     Styles.build_button("Show Instructions", on_click=self.toggle_instruction, icon=ft.Icons.INFO),
                     self.instruction_container,
@@ -521,7 +521,7 @@ class ProductTableUI:
             ),
         )
         self.results_section = ft.Container(
-            content=RecipeResultUI.build_placeholder(),
+            content=RecipeResultUI.build_placeholder(self.page),
             padding=ft.padding.only(top=0, left=20, right=20, bottom=20),
         )
 
@@ -534,6 +534,7 @@ class ProductTableUI:
                     ),
                     ft.Container(
                         content=self.results_section,
+                        key=RecipeResultUI.SCROLL_KEY,
                         col={"sm": 12, "md": 12, "lg": 12, "xl":6},
                     ),
                 ],

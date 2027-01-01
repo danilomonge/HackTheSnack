@@ -46,7 +46,7 @@ class AboutView:
         return ft.Container(
             content=ft.Column(
                 controls=[
-                    Styles.build_title("About Hack The Snack"),
+                    Styles.build_title("About Hack The Snack", self.page),
                     ft.Container(
                         content=ft.Column(
                             controls=[

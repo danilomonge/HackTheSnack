@@ -8,6 +8,12 @@ from backend.translation import Translation
 from frontend.src.styles import Styles
 
 
+HINT = (
+    "Choose a product to see how its recipe changed between saved versions, "
+    "or an ingredient to compare its share in all products."
+)
+
+
 class StatisticsView:
     def __init__(self, page: ft.Page):
         self.page = page
@@ -18,6 +24,7 @@ class StatisticsView:
         self.chart_container = ft.Container()
         self.product_dict = {}
         self.ingredient_dict = {}
+        self.product_container = ft.Container()
         self.ingredient_container = ft.Container()
         self.only_ingredient = False
 
@@ -44,21 +51,26 @@ class StatisticsView:
 
     def on_product_select(self, e):
         """
-        Limits the ingredient dropdown to the ingredients of the selected product.
+        Limits the ingredient dropdown to the ingredients of the selected product
+        and shows the chart of the product.
         """
         selected_product_id = self.product_dict.get(self.product_dropdown.value)  # type: ignore[arg-type]
         ingredients = {}
+        failed = False
         if selected_product_id:
             try:
                 ingredient_response = RecipeManager.find_product_ingredient_list(selected_product_id)
                 ingredients, _ = Translation.product_table_filter(ingredient_response.json())
             except Exception:
-                self.status_text.value = "⚠️ The ingredients of this product could not be loaded."
+                self.status_text.value = "The ingredients of this product could not be loaded."
                 self.status_text.color = Styles.RED_COLOR
+                failed = True
 
-        self.ingredient_dropdown = self.build_dropdown("Select Ingredient", list(ingredients.keys()))
+        self.ingredient_dropdown = self.build_dropdown("Select Ingredient", list(ingredients.keys()), self.on_confirm)
         self.ingredient_container.content = self.ingredient_dropdown
         self.page.update()
+        if selected_product_id and not failed:
+            self.on_confirm(e)
 
     def on_confirm(self, e):
         """
@@ -71,7 +83,7 @@ class StatisticsView:
         selected_ingredient_name = self.ingredient_dropdown.value
 
         if not selected_product_name and not selected_ingredient_name:
-            self.status_text.value = "⚠️ Select a product, an ingredient, or both."
+            self.status_text.value = "Select a product, an ingredient, or both."
             self.status_text.color = Styles.RED_COLOR
             self.page.update()
             return
@@ -83,12 +95,12 @@ class StatisticsView:
         self.only_ingredient = bool(selected_ingredient_name and not selected_product_name)
 
         if (selected_product_name and not product_id) or (selected_ingredient_name and not ingredient_id):
-            self.status_text.value = "⚠️ The selection is no longer available. Please reload the page."
+            self.status_text.value = "The selection is no longer available. Please reload the page."
             self.status_text.color = Styles.RED_COLOR
             self.page.update()
             return
 
-        self.status_text.value = "⏳ Loading statistics…"
+        self.status_text.value = "Loading statistics…"
         self.status_text.color = Styles.TEXT_COLOR
         self.page.update()
 
@@ -102,7 +114,7 @@ class StatisticsView:
             data = None
 
         if data is None:
-            self.status_text.value = "⚠️ The database service is offline or still starting up. Please try again."
+            self.status_text.value = "The database service is offline or still starting up. Please try again."
             self.status_text.color = Styles.RED_COLOR
             self.chart_container.content = None
         elif not data.get("data"):
@@ -116,16 +128,14 @@ class StatisticsView:
 
     def on_clear(self, e):
         """Resets both dropdowns and removes the chart."""
-        if isinstance(self.product_dropdown, ft.Dropdown):
-            self.product_dropdown.value = None
-
-        if isinstance(self.ingredient_dropdown, ft.Dropdown):
-            self.ingredient_dropdown.value = None
-
+        # New dropdowns: an emptied one would still show its old text on the page.
+        self.product_dropdown = self.build_dropdown("Select Product", list(self.product_dict), self.on_product_select)
+        self.product_container.content = self.product_dropdown
         # Show all ingredients again (product selection had narrowed the list).
-        self.ingredient_dropdown = self.build_dropdown("Select Ingredient", list(self.ingredient_dict.keys()))
+        self.ingredient_dropdown = self.build_dropdown("Select Ingredient", list(self.ingredient_dict.keys()), self.on_confirm)
         self.ingredient_container.content = self.ingredient_dropdown
-        self.status_text.value = ""
+        self.status_text.value = HINT
+        self.status_text.color = Styles.TEXT_COLOR
         self.chart_container.content = None
         self.page.update()
 
@@ -147,15 +157,16 @@ class StatisticsView:
         # Get all unique dates and a mapping from date to x-axis position
         all_dates, date_to_x = self._get_all_dates_and_mapping(dates)
         # Get a color palette for the lines
-        color_palette = self._get_color_palette()
+        if len(all_dates) == 1:
+            return self._create_bars(ingredient_data)  # a line needs at least two versions
         # Create line data for the chart
-        lines = self._create_line_data(ingredient_data, date_to_x, color_palette)
+        lines = self._create_line_data(ingredient_data, date_to_x)
         # Create x-axis labels based on the number of unique dates
         x_labels = self._create_x_labels(len(all_dates))
         # Create y-axis labels for percentage values
         y_labels = self._create_y_labels()
         # Create the legend (the ingredient names with colors) for the chart
-        legend = self._create_legend(ingredient_data, color_palette)
+        legend = self._create_legend(ingredient_data)
         # Create the line chart with the prepared data
         chart = self._create_chart(lines, x_labels, y_labels, max_x=len(all_dates) + 1)
         # Return a Column containing the legend and the chart
@@ -255,38 +266,7 @@ class StatisticsView:
         date_to_x = {date: idx + 1 for idx, date in enumerate(all_dates)}
         return all_dates, date_to_x
 
-    def _get_color_palette(self):
-        """
-        Returns a predefined color palette for the chart lines.
-        """
-        return [
-            "#FF5252",
-            "#4CAF50",
-            "#2196F3",
-            "#FFC107",
-            "#9C27B0",
-            "#00BCD4",
-            "#FF9800",
-            "#8BC34A",
-            "#3F51B5",
-            "#E91E63",
-            "#00ACC1",
-            "#CDDC39",
-            "#F44336",
-            "#009688",
-            "#673AB7",
-            "#FFEB3B",
-            "#9E9E9E",
-            "#795548",
-            "#607D8B",
-            "#E0E0E0",
-            "#B2FF59",
-            "#FF4081",
-            "#536DFE",
-            "#00E5FF",
-        ]
-
-    def _create_line_data(self, ingredient_data, date_to_x, color_palette):
+    def _create_line_data(self, ingredient_data, date_to_x):
         """
         Creates line data for the chart from the given data.
         Returns a list of LineChartData objects, each representing a line for an ingredient.
@@ -297,7 +277,10 @@ class StatisticsView:
         for idx, (ingredient, records) in enumerate(ingredient_data.items()):
             # One point per saved version that contains the ingredient, nothing else.
             points = [
-                ft.LineChartDataPoint(x=date_to_x[date], y=y)
+                ft.LineChartDataPoint(
+                    x=date_to_x[date], y=y, tooltip=f"{ingredient}: {y:g}%",
+                    tooltip_style=ft.TextStyle(color=Styles.TEXT_COLOR),
+                )
                 for date, y in sorted(records, key=lambda r: r[0])
                 if y > 0.0
             ]
@@ -308,13 +291,44 @@ class StatisticsView:
             lines.append(
                 ft.LineChartData(
                     data_points=points,
-                    stroke_width=4,
+                    stroke_width=2,
                     curved=False,
                     point=True,  # a single saved version is still visible
-                    color=color_palette[idx % len(color_palette)],
+                    color=Styles.series_color(idx),
                 )
             )
         return lines
+
+    def _create_bars(self, ingredient_data) -> ft.Control:
+        """One bar per ingredient (or product) when there is a single saved version, largest first."""
+        shares = sorted(((records[0][1], name) for name, records in ingredient_data.items()), reverse=True)
+        width = Styles.fit_width(self.page, 640, margin=56)
+        return ft.Column(
+            [
+                ft.Column(
+                    [
+                        ft.Row(
+                            [
+                                ft.Text(name, color=Styles.TEXT_COLOR, size=15, expand=True),
+                                ft.Text(f"{share:g}%", color=Styles.TEXT_COLOR, size=15, weight=ft.FontWeight.BOLD),
+                            ],
+                        ),
+                        ft.ProgressBar(
+                            value=share / 100,
+                            bar_height=10,
+                            color=Styles.SERIES_COLORS[0],
+                            bgcolor=Styles.BOX_COLOR,
+                            border_radius=4,
+                            semantics_label=name,
+                        ),
+                    ],
+                    spacing=4,
+                )
+                for share, name in shares
+            ],
+            width=width,
+            spacing=14,
+        )
 
     def _create_x_labels(self, total_dates):
         """
@@ -341,14 +355,14 @@ class StatisticsView:
             ft.ChartAxisLabel(
                 value=y,
                 label=ft.Container(
-                    content=ft.Text(f"{y}%", color="black"),
+                    content=ft.Text(f"{y}%", color=Styles.TEXT_COLOR),
                     padding=ft.padding.only(right=5),
                 ),
             )
             for y in range(0, 110, 10)
         ]
 
-    def _create_legend(self, ingredient_data, color_palette):
+    def _create_legend(self, ingredient_data):
         """
         Creates a legend for the chart, showing ingredient names with corresponding colors.
         Returns a Container with a Row of items, each containing a colored circle and the ingredient name.
@@ -360,11 +374,11 @@ class StatisticsView:
                         ft.Container(
                             width=12,
                             height=12,
-                            bgcolor=color_palette[idx % len(color_palette)],
+                            bgcolor=Styles.series_color(idx),
                             border_radius=6,
                         ),
                         ft.Text(
-                            name, size=12, color="black", weight=ft.FontWeight.BOLD
+                            name, size=12, color=Styles.TEXT_COLOR, weight=ft.FontWeight.BOLD
                         ),
                     ],
                     spacing=5,
@@ -391,23 +405,13 @@ class StatisticsView:
                 labels=y_labels,
                 labels_size=50,
                 labels_interval=10,
-                title=ft.Container(
-                    content=ft.Text(
-                        "Percentage",
-                        size=16,
-                        color=Styles.CHART_TEXT_PERC_AND_TIME_COLOR,
-                    ),
-                    alignment=ft.alignment.Alignment(0.15, -0.35),
-                    expand=True,
-                ),
-                title_size=60,
             ),
             bottom_axis=ft.ChartAxis(
                 labels=x_labels,
                 labels_size=50,
                 labels_interval=1,
                 title=ft.Text(
-                    "Saved recipes", size=16, color=Styles.CHART_TEXT_PERC_AND_TIME_COLOR
+                    "Saved versions", size=16, color=Styles.CHART_TEXT_PERC_AND_TIME_COLOR
                 ),
                 title_size=20,
             ),
@@ -426,14 +430,14 @@ class StatisticsView:
 
     def load_dropdown_data(self):
         """Fetches products and ingredients and fills the dropdowns."""
-        self.status_text.value = "⏳ Loading products… The database may need up to a minute to wake up."
+        self.status_text.value = "Loading products… The database may need up to a minute to wake up."
         self.status_text.color = Styles.TEXT_COLOR
         self.page.update()
 
         try:
             dropdown_product_data, dropdown_ingredient_data = self.get_products_and_ingredients()
         except Exception:
-            self.status_text.value = "⚠️ The database service is offline or still starting up. Please reload the page in a moment."
+            self.status_text.value = "The database service is offline or still starting up. Please reload the page in a moment."
             self.status_text.color = Styles.RED_COLOR
             self.page.update()
             return
@@ -441,7 +445,7 @@ class StatisticsView:
         self.ingredient_dropdown.options = [ft.dropdown.Option(item) for item in dropdown_ingredient_data]
 
         if dropdown_product_data:
-            self.status_text.value = ""
+            self.status_text.value = HINT
         else:
             self.status_text.value = "No saved recipes yet. Save one in the Recipe Generator to see statistics."
         self.page.update()
@@ -454,15 +458,16 @@ class StatisticsView:
             "Select Product", [], on_change=self.on_product_select
         )
         self.ingredient_dropdown = self.build_dropdown(
-            "Select Ingredient", []
+            "Select Ingredient", [], on_change=self.on_confirm
         )
+        self.product_container.content = self.product_dropdown
         self.ingredient_container.content = self.ingredient_dropdown
 
         buttons_row = ft.Row(
             [
                 Styles.build_button(
-                    text="Confirm",
-                    icon=ft.Icons.CHECK,
+                    text="Show chart",
+                    icon=ft.Icons.SHOW_CHART,
                     on_click=self.on_confirm
                 ),
                 Styles.build_button(
@@ -480,10 +485,10 @@ class StatisticsView:
                 ft.Container(
                     content=ft.Column(
                         controls=[
-                            Styles.build_title("Recipe Statistics"), # Main title
+                            Styles.build_title("Recipe Statistics", self.page), # Main title
                             ft.Row(
                                 controls=[
-                                    self.product_dropdown,
+                                    self.product_container,
                                     self.ingredient_container,
                                 ],
                                 alignment=ft.MainAxisAlignment.CENTER,

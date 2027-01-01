@@ -150,6 +150,8 @@ The Flet 0.28.3 build template lets the Dart package `web` float (`^1.0.0`); `ht
 
 Flet 0.28.3 also leaves the page description of the web build empty, so after `flet build web` the workflow runs [`.github/scripts/web_metadata.py`](.github/scripts/web_metadata.py). It copies `description` from `hts_lib/pyproject.toml` into `index.html` and `manifest.json`, sets the installed app's short name and the page language, and updates the service worker's file hashes.
 
+Then [`.github/scripts/web_startup.py`](.github/scripts/web_startup.py) shortens the start: it stores compiled Python modules in `app.zip`, lets the browser download that file while Pyodide starts, and adds a loading screen. It must run with the Python version inside Pyodide (3.12) and refuses any other Pyodide release than the one Flet 0.28.3 loads. [`try_app.cjs`](.github/scripts/try_app.cjs) then runs the finished archive in Pyodide and generates a recipe, so a package the browser cannot run never gets published.
+
 Optional repository **variables** (Settings → Secrets and variables → Actions → Variables) override the URLs in `runtime-config.json` at build time:
 
 | Variable | Example |

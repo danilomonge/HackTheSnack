@@ -159,7 +159,7 @@ class NutritionalInfoHandler:
 
     def show_nutritional_info(self, ingredient_name: str, amount: float):
         self.dialog.title = ft.Text(
-            f"{ingredient_name} — Estimated Nutrition Info 🌱",
+            f"{ingredient_name} — Estimated Nutrition Info",
             size=15,
             weight=ft.FontWeight.BOLD,
         )
@@ -190,7 +190,7 @@ class NutritionalInfoHandler:
                 )
             else:
                 self.dialog.content = ft.Text(
-                    f"😕 Sorry, we couldn't find any information for '{ingredient_name}'."
+                    f"Sorry, we couldn't find any information for '{ingredient_name}'."
                     + ("" if glossary.lookup(ingredient_name) else " If it is not an English name, try the English one.")
                 )
         else:
@@ -206,7 +206,7 @@ class NutritionalInfoHandler:
         Args:
             shares (dict): Percentage of each ingredient.
         """
-        self.dialog.title = ft.Text("Nutrition of the whole recipe 🌱", size=15, weight=ft.FontWeight.BOLD)
+        self.dialog.title = ft.Text("Nutrition of the whole recipe", size=15, weight=ft.FontWeight.BOLD)
         progress = ft.Text()
         self.dialog.content = ft.Row(
             [ft.ProgressRing(width=16, height=16, stroke_width=2, color=Styles.TEXT_COLOR), progress],
@@ -229,7 +229,7 @@ class NutritionalInfoHandler:
     def _render_recipe_totals(self, shares: dict[str, float], facts: dict[str, dict | None]):
         missing = [name for name in shares if not facts.get(name)]
         if len(missing) == len(shares):
-            self.dialog.content = ft.Text("😕 Sorry, we couldn't find any information for these ingredients.")
+            self.dialog.content = ft.Text("Sorry, we couldn't find any information for these ingredients.")
             return
         totals = recipe_totals(shares, facts)
         rows = [ft.Text("100g of the product contain approximately:", weight=ft.FontWeight.BOLD, size=14)]
@@ -258,8 +258,8 @@ class NutritionalInfoHandler:
         """Why the lookup itself failed (as opposed to finding nothing)."""
         response = getattr(ex, "response", None)
         if response is not None and response.status_code == 429:
-            return "⏳ Too many nutrition lookups right now. Please wait a minute and try again."
-        return "⚠️ The nutrition service did not answer. Please close this window and try again."
+            return "Too many nutrition lookups right now. Please wait a minute and try again."
+        return "The nutrition service did not answer. Please close this window and try again."
 
     def close_dialog(self, e=None):
         self.dialog.open = False

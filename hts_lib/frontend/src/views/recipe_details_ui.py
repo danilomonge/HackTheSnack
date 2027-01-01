@@ -6,7 +6,7 @@ from frontend.src.styles import Styles
 
 #: The API refuses larger files.
 MAX_PHOTO_BYTES = 10 * 1024 * 1024
-FAILED = "⚠️ That did not work. Please try again in a moment."
+FAILED = "That did not work. Please try again in a moment."
 
 
 class RecipeDetailsUI:
@@ -107,9 +107,9 @@ class RecipeDetailsUI:
     @staticmethod
     def _reason(ex: Exception) -> str:
         if isinstance(ex, session.LoginRequired):
-            return "🔒 Please log in again to change this recipe."
+            return "Please log in again to change this recipe."
         if isinstance(ex, session.NotOwner):
-            return "🔒 This recipe belongs to another account."
+            return "This recipe belongs to another account."
         return FAILED
 
     # -------------------------------------------------------------- description
@@ -160,9 +160,9 @@ class RecipeDetailsUI:
             return
         photo = e.files[0]
         if photo.size and photo.size > MAX_PHOTO_BYTES:
-            self._show("⚠️ The photo is too large (10 MB at most).")
+            self._show("The photo is too large (10 MB at most).")
             return
-        self._show("⏳ Uploading the photo…")
+        self._show("Uploading the photo…")
         try:
             url = ProductDetailsManager.upload_url(self.recipe_id)
         except Exception as ex:
@@ -172,7 +172,7 @@ class RecipeDetailsUI:
 
     def on_upload(self, e) -> None:
         if e.error:
-            self._show("⚠️ The photo could not be saved. Please choose a JPEG or PNG photo.")
+            self._show("The photo could not be saved. Please choose a JPEG or PNG photo.")
         elif e.progress is not None and e.progress >= 1:
             self._reload_photo()
 

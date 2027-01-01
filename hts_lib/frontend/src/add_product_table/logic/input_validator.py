@@ -215,12 +215,12 @@ class InputValidator:
         """
         name = (name_input.value or "").strip()
         if not name:
-            message_text.value = "⚠️ Please enter a product name."
+            message_text.value = "Please enter a product name."
             message_text.color = Styles.RED_COLOR
             page.update()
             return False
         if len(name) > InputValidator.MAX_NAME_LENGTH:
-            message_text.value = f"⚠️ The product name can have at most {InputValidator.MAX_NAME_LENGTH} characters."
+            message_text.value = f"The product name can have at most {InputValidator.MAX_NAME_LENGTH} characters."
             message_text.color = Styles.RED_COLOR
             page.update()
             return False
@@ -246,12 +246,12 @@ class InputValidator:
 
             name = (name_field.value or "").strip()
             if not name:
-                message_text.value = "⚠️ One or more ingredients are missing a name. Please check your input again."
+                message_text.value = "One or more ingredients are missing a name. Please check your input again."
                 message_text.color = Styles.RED_COLOR
                 page.update()
                 return 0.0, None
             if len(name) > InputValidator.MAX_NAME_LENGTH:
-                message_text.value = f"⚠️ Ingredient names can have at most {InputValidator.MAX_NAME_LENGTH} characters."
+                message_text.value = f"Ingredient names can have at most {InputValidator.MAX_NAME_LENGTH} characters."
                 message_text.color = Styles.RED_COLOR
                 page.update()
                 return 0.0, None
@@ -274,7 +274,7 @@ class InputValidator:
         Checks that the total percentage does not go over 100%.
         """
         if round(total, 2) > 100.0:
-            message_text.value = f"⚠️ Total percentage is {total:.2f}%. It must not exceed 100%. Please check your inputs again."
+            message_text.value = f"Total percentage is {total:.2f}%. It must not exceed 100%. Please check your inputs again."
             message_text.color = Styles.RED_COLOR
             page.update()
             return False
@@ -293,7 +293,7 @@ class InputValidator:
             if value <= 0.0:
                 continue
             if value > ceiling:
-                message_text.value = "⚠️ Ingredient percentages must be in descending order. Please check your inputs again."
+                message_text.value = "Ingredient percentages must be in descending order. Please check your inputs again."
                 message_text.color = Styles.RED_COLOR
                 page.update()
                 return False
@@ -320,7 +320,7 @@ class InputValidator:
         # The tolerance covers rounded shares such as 33.33% three times.
         if largest_total < 99.95:
             message_text.value = (
-                f"⚠️ These values can add up to {largest_total:.2f}% at most, not 100%, because no "
+                f"These values can add up to {largest_total:.2f}% at most, not 100%, because no "
                 "ingredient may be larger than the one above it. Please check your inputs."
             )
             message_text.color = Styles.RED_COLOR
@@ -337,7 +337,7 @@ class InputValidator:
         """
         # 0.01 of slack: three times 33.33 is as close to 100 as two decimals get.
         if all(p > 0.0 for p in percentages) and round(abs(total - 100.0), 2) > 0.01:
-            message_text.value = f"⚠️ Total is {total:.2f}%, but it must be 100% when all ingredients are filled. Please adjust the values."
+            message_text.value = f"Total is {total:.2f}%, but it must be 100% when all ingredients are filled. Please adjust the values."
             message_text.color = Styles.RED_COLOR
             page.update()
             return False
@@ -360,7 +360,7 @@ class InputValidator:
         minimum_required = round(100.0 / len(percentages), 2)
         if first_value < minimum_required:
             message_text.value = (
-                f"⚠️ The first ingredient is too small for a recipe with {len(percentages)} ingredients. "
+                f"The first ingredient is too small for a recipe with {len(percentages)} ingredients. "
                 f"It must be at least {minimum_required:.2f}%."
             )
             message_text.color = Styles.RED_COLOR
@@ -409,7 +409,7 @@ class InputValidator:
 
         if round(total_needed_space - remaining, 2) > 0:
             message_text.value = (
-                f"⚠️ Error 101: The empty fields need at least {total_needed_space:.2f}%, but only "
+                f"Error 101: The empty fields need at least {total_needed_space:.2f}%, but only "
                 f"{max(remaining, 0.0):.2f}% is left. Please lower the values below them."
             )
             message_text.color = Styles.RED_COLOR
@@ -439,7 +439,7 @@ class InputValidator:
 
         if has_empty and abs(total - 100.0) < 1e-6:
             message_text.value = (
-                "⚠️ Error 102: The filled values already add up to 100%, so nothing is left for the "
+                "Error 102: The filled values already add up to 100%, so nothing is left for the "
                 "empty ones. Please lower one or more percentages."
             )
             message_text.color = Styles.RED_COLOR
@@ -465,7 +465,7 @@ class InputValidator:
                 continue  # skip empty names
 
             if name in seen:
-                message_text.value = "⚠️ Ingredient names cannot be repeated."
+                message_text.value = "Ingredient names cannot be repeated."
                 message_text.color = Styles.RED_COLOR
                 page.update()
                 return False
@@ -500,7 +500,7 @@ class InputValidator:
             return False
 
         if not ingredient_rows:
-            message_text.value = "⚠️ Please add at least one ingredient."
+            message_text.value = "Please add at least one ingredient."
             message_text.color = Styles.RED_COLOR
             page.update()
             return False

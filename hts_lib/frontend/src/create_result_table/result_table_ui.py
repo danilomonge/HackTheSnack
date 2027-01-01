@@ -35,12 +35,15 @@ class RecipeResultUI:
         self.ingredient_rows: list[tuple[ft.Container, ft.Container, ft.Container]] = []
         self.nutrition_handler = NutritionalInfoHandler(page)
 
+    #: Marks the results section, so that the page can scroll to it.
+    SCROLL_KEY = "generated-recipe"
+
     @staticmethod
-    def build_placeholder() -> ft.Column:
+    def build_placeholder(page: ft.Page | None = None) -> ft.Column:
         """What the results section shows while there is no recipe."""
         return ft.Column(
             [
-                Styles.build_title("Generated Recipe"),
+                Styles.build_title("Generated Recipe", page),
                 ft.Text(
                     "Your recipe will appear here after you press Submit Product.",
                     color=Styles.TEXT_COLOR,
@@ -67,7 +70,7 @@ class RecipeResultUI:
         """
         Displays an error message if generation failed.
         """
-        self.message.value = "❌ Could not generate recipe. Please check your inputs."
+        self.message.value = "Could not generate recipe. Please check your inputs."
         self.message.color = Styles.RED_COLOR
         self.page.update()
     
@@ -82,16 +85,16 @@ class RecipeResultUI:
             content = ft.Column(
                 [
                     Styles.build_explanation(
-                        "💬 Explanation of your results:"
+                        "Explanation of your results:"
                     ),
                     Styles.build_explanation(
-                        "• Amount: shows the average percentage that each ingredient in your recipe has."
+                        "Amount: shows the average percentage that each ingredient in your recipe has."
                     ),
                     Styles.build_explanation(
-                        "• Variation: shows you how much the percentage might vary."
+                        "Variation: shows you how much the percentage might vary."
                     ),
                     Styles.build_explanation(
-                        "• Nutrition facts: gives the standard nutritional info of the selected ingredient."
+                        "Nutrition facts: gives the standard nutritional info of the selected ingredient."
                     ),
                 ],
                 spacing=5,
@@ -248,7 +251,7 @@ class RecipeResultUI:
                                 results_container_wrapper = responsive_row.controls[1]
                                 if isinstance(results_container_wrapper, ft.Container):
                                     # Reset the results section to default state
-                                    results_container_wrapper.content = RecipeResultUI.build_placeholder()
+                                    results_container_wrapper.content = RecipeResultUI.build_placeholder(page)
 
             # Reset the static variable
             RecipeResultUI._current_result_container = None
@@ -259,16 +262,11 @@ class RecipeResultUI:
      Creates a chart based on mean percentages of the ingredients from the results.
 
      """
-     colors = [
-        "#9bb087", "#87b09f", "#87a0b0", "#878cb0", "#777d92",
-        "#a487b0", "#db95bf", "#b08787", "#9f6565", "#c2a580",
-     ]
-
      chart_sections = []
      legend_items = []
      for idx, (ingredient, data) in enumerate(result.items()):
         mean = data.get("mean", 0.0)
-        color = colors[idx % len(colors)]
+        color = Styles.series_color(idx)
         chart_sections.append(
             ft.PieChartSection(
                 value=mean,
@@ -291,6 +289,7 @@ class RecipeResultUI:
             [
                 ft.PieChart(
                     sections=chart_sections,
+                    sections_space=2,
                     width=Styles.fit_width(self.page, 350, margin=60) if compact else 350,
                     height=220 if compact else 250,
                     center_space_radius=50,
@@ -343,7 +342,7 @@ class RecipeResultUI:
         return ft.Container(
             content=ft.Column(
                 [
-                    Styles.build_title("Generated Recipe"),
+                    Styles.build_title("Generated Recipe", self.page),
                     self.message,
                     self.toggle_button,
                     self.result_text_container,
@@ -362,14 +361,16 @@ class RecipeResultUI:
         )
 
     @staticmethod
-    def display_recipe_result(page: ft.Page, recipe_data: dict[str, dict[str, float]] | None
+    def display_recipe_result(page: ft.Page, recipe_data: dict[str, dict[str, float]] | None,
+            scroll: bool = False,
         ):
             """
             Generates a recipe and displays it in the current view.
 
             Args:
                 page (ft.Page): The current Flet page instance.
-                ingredient_input (dict): Ingredient names and their percentages.
+                recipe_data (dict): The generated recipe, or None to show an error.
+                scroll (bool): Move to the recipe where it is below the form (phones, tablets).
             """
             # Get the generator view column that contains the UI
             generator_view = next(
@@ -390,23 +391,18 @@ class RecipeResultUI:
                                 results_container_wrapper = responsive_row.controls[1]
                                 if isinstance(results_container_wrapper, ft.Container):
 
-                                    # Step 1: Remove any existing result container
-                                    if RecipeResultUI._current_result_container:
-                                        try:
-                                            page.controls.remove(RecipeResultUI._current_result_container)  # type: ignore
-                                        except ValueError:
-                                            pass
-                            
-                                    # Step 2: Set up the UI
+                                    # Step 1: Set up the UI
                                     result_ui = RecipeResultUI(page)
 
-                                    # Step 3: Show result or error
+                                    # Step 2: Show result or error
                                     if recipe_data:
                                         result_ui.show_recipe(recipe_data)  # type: ignore
                                     else: result_ui.show_error()
 
-                                    # Step 4: Add to page and update
+                                    # Step 3: Add to page and update
                                     result_container = result_ui.build_result_section()
                                     results_container_wrapper.content = result_container
                                     RecipeResultUI._current_result_container = result_container #type: ignore
                                     page.update()
+                                    if scroll and 0 < Styles._page_width(page) < Styles.TWO_COLUMNS_MIN_WIDTH:
+                                        main_column.scroll_to(key=RecipeResultUI.SCROLL_KEY, duration=500)

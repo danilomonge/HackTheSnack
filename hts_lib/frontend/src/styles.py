@@ -14,9 +14,11 @@ class Styles:
 
 
     NAVBAR_COLOR = "#a3b188"
-    NAVBAR_ACTIVE_COLOR = "#2b321f"
-    NAVBAR_HOVER_COLOR = "#8D9B72"
-    NAVBAR_TEXT_COLOR = "#FFFFFF"
+    # The open page is a dark pill; dark text on the green bar is readable (5.9:1), white was not (2.3:1).
+    NAVBAR_ACTIVE_BACKGROUND = "#2b321f"
+    NAVBAR_ACTIVE_COLOR = "#FFFFFF"
+    NAVBAR_HOVER_COLOR = "#c3cfab"
+    NAVBAR_TEXT_COLOR = "#2b321f"
 
     INPUT_FILL_COLOR = "#f7f9f0" 
     INPUT_BORDER_COLOR = "#2b321f"
@@ -42,9 +44,14 @@ class Styles:
     BOX_COLOR = "#F0F4E3" 
     
     CHART_BACKGROUND_COLOR = "#f7f9f0" 
-    CHART_TEXT_PERC_AND_TIME_COLOR = "#979D8E"
+    CHART_TEXT_PERC_AND_TIME_COLOR = "#2b321f"
     CHART_GRID_COORDINATE_LINES_COLOR = "#979D8E"
     
+
+    #: Chart colours in a fixed order; neighbours stay distinguishable with colour blindness.
+    SERIES_COLORS = ("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647")
+    #: Everything after the last series colour: a repeated colour would look like the same ingredient.
+    SERIES_REST_COLOR = "#8a8f80"
 
     RECIPE_CONTAINER_COLOR = "#a3b188"
 
@@ -56,6 +63,7 @@ class Styles:
     GREEN_COLOR = "#2E7D32"
 
     TITLE_SIZE = 40
+    COMPACT_TITLE_SIZE = 28  # fits one line on phones
     SUBTITLE_SIZE = 23
     BOX_SIZE = 18
     ICON_SIZE = 20
@@ -70,6 +78,8 @@ class Styles:
     COMPACT_MAX_WIDTH = 640
     #: Below this one the navigation bar scrolls sideways.
     TABLET_MAX_WIDTH = 900
+    #: From here on the generator shows form and recipe side by side (Flet's "xl").
+    TWO_COLUMNS_MIN_WIDTH = 1200
 
     @staticmethod
     def _page_width(page) -> float:
@@ -96,6 +106,11 @@ class Styles:
         if not width:
             return desktop_width
         return max(200.0, min(float(desktop_width), width - margin))
+
+    @staticmethod
+    def series_color(index: int) -> str:
+        """The chart colour of the series number ``index`` (from 0)."""
+        return Styles.SERIES_COLORS[index] if index < len(Styles.SERIES_COLORS) else Styles.SERIES_REST_COLOR
 
     @staticmethod
     def build_button(text, icon=None, on_click=None):
@@ -128,6 +143,8 @@ class Styles:
             btn.update()
 
     ICON_BUTTON_SIZE = 20
+    #: Width and height of the area that reacts to a tap.
+    TOUCH_TARGET = 44
 
 
     @staticmethod
@@ -136,6 +153,8 @@ class Styles:
                              on_click=on_click,
                              icon_color=color,
                              icon_size=Styles.ICON_BUTTON_SIZE,
+                             width=Styles.TOUCH_TARGET,
+                             height=Styles.TOUCH_TARGET,
                              hover_color= Styles.HOVER_COLOR,
                              tooltip=tooltip)
 
@@ -160,9 +179,9 @@ class Styles:
 
 
     @staticmethod
-    def build_title(text: str):
+    def build_title(text: str, page=None):
             """
-            Creates the main title of the page.
+            Creates the main title of the page (smaller on phones when ``page`` is given).
 
             Returns:
                 ft.Container: A container with the title text.
@@ -170,7 +189,7 @@ class Styles:
             return ft.Container(
                 ft.Text(
                     text,
-                    size=Styles.TITLE_SIZE,
+                    size=Styles.COMPACT_TITLE_SIZE if Styles.is_compact(page) else Styles.TITLE_SIZE,
                     weight=ft.FontWeight.BOLD,
                     color=Styles.TEXT_COLOR,
                     text_align=ft.TextAlign.CENTER,

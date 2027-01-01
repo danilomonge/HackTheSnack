@@ -144,12 +144,12 @@ class RecipeGenerator:
                 prepare_constraints_dict(ingredient_input), len(ingredient_input), targets
             )
             if estimate is None:
-                print("⚠️ No recipe satisfies these values.")
+                print("No recipe satisfies these values.")
                 return None
 
             return RecipeGenerator.build_output_dict(ingredient_input, *estimate)
         except Exception as ex:
-            print(f"⚠️ Sampling failed ({ex}). Using deterministic fallback.")
+            print(f"Sampling failed ({ex}). Using deterministic fallback.")
             return RecipeGenerator.solve_with_fallback(ingredient_input)
 
     @staticmethod

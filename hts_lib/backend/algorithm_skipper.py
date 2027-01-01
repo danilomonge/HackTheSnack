@@ -106,7 +106,7 @@ class AlgorithmSkipper:
         missing_value = 1.0 - known_total
 
         if missing_value < 0:
-            print("❌ Error: known percentages exceed 100%.")
+            print("Error: known percentages exceed 100%.")
             return None
 
         result = {}
@@ -117,7 +117,7 @@ class AlgorithmSkipper:
             else:
                 result[name] = {"mean": round(missing_value * 100, 4), "variation": 0.0}
 
-        print("ℹ️ Only one missing value. Calculated directly.")
+        print("Only one missing value. Calculated directly.")
         return result
 
     @staticmethod

@@ -3,6 +3,7 @@
 import flet as ft
 
 from backend.translation import Translation
+from frontend.src.styles import Styles
 from frontend.src.views import statistics_view
 from frontend.src.views.statistics_view import StatisticsView
 
@@ -86,3 +87,48 @@ def test_lines_contain_only_saved_versions():
     assert peanuts == [(1, 85.7), (2, 73.0)]  # no point at zero, none after the last version
     assert salt == [(1, 14.3)]
     assert (chart.min_x, chart.max_x) == (0, 3)
+
+
+def test_single_saved_version_is_shown_as_bars_largest_first():
+    view = StatisticsView(Page())  # type: ignore[arg-type]
+    bars = view.build_ingredient_line_chart({"data": list(reversed(RESULTS["data"][:2]))})
+    assert [row.controls[0].controls[0].value for row in bars.controls] == ["PEANUTS", "SALT"]  # type: ignore[attr-defined]
+    assert bars.controls[0].controls[1].value == 0.857  # type: ignore[attr-defined]
+
+
+def test_selecting_a_product_shows_its_chart_and_clear_resets_everything(monkeypatch):
+    class Response:
+        status_code = 200
+
+        def __init__(self, data):
+            self.data = data
+
+        def json(self):
+            return self.data
+
+    monkeypatch.setattr(statistics_view.RecipeManager, "find_product_ingredient_list", lambda product_id: Response({}))
+    monkeypatch.setattr(Translation, "product_table_filter", lambda data: ({"PEANUTS": 1}, {}))
+    asked = []
+    monkeypatch.setattr(statistics_view.EvaluationManager, "find_evaluation_product_ingredient",
+                        lambda *ids: asked.append(ids) or Response(RESULTS))
+    view = StatisticsView(Page())  # type: ignore[arg-type]
+    view.build()
+    view.product_dict, view.ingredient_dict = {"PEANUT BUTTER": 1}, {"PEANUTS": 1, "SALT": 2}
+    old = view.product_dropdown
+    old.value = "PEANUT BUTTER"
+    view.on_product_select(None)
+    assert asked == [(1, 0)]
+    assert view.chart_container.content is not None
+    assert [option.key for option in view.ingredient_dropdown.options] == ["PEANUTS"]
+
+    view.on_clear(None)
+    assert view.chart_container.content is None
+    assert view.product_container.content is view.product_dropdown is not old
+    assert view.product_dropdown.value is None
+    assert view.status_text.value == statistics_view.HINT
+
+
+def test_colours_are_never_repeated():
+    colors = [Styles.series_color(index) for index in range(12)]
+    assert len(set(colors[:8])) == 8
+    assert set(colors[8:]) == {Styles.SERIES_REST_COLOR}
