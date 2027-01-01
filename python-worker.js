@@ -1,3 +1,9 @@
+// Downloads while Pyodide starts. A failure is reported where it is awaited.
+const appZip = fetch("assets/app/app.zip").then((response) => {
+    if (!response.ok) throw new Error(`app.zip: HTTP ${response.status}`);
+    return response.arrayBuffer();
+});
+appZip.catch(() => {});
 importScripts("https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js");
 
 self.pythonModuleName = null;
@@ -8,11 +14,9 @@ self.initPyodide = async function () {
     self.pyodide = await loadPyodide();
     self.pyodide.registerJsModule("flet_js", flet_js);
     flet_js.documentUrl = documentUrl;
+    self.pyodide.unpackArchive(await appZip, "zip");
     await self.pyodide.runPythonAsync(`
     import sys, runpy, traceback
-    from pyodide.http import pyfetch
-    response = await pyfetch("assets/app/app.zip")
-    await response.unpack_archive()
     sys.path.append("__pypackages__")
     try:
         runpy.run_module("${self.pythonModuleName}", run_name="__main__")
@@ -20,6 +24,7 @@ self.initPyodide = async function () {
         traceback.print_exception(e)
   `);
     await self.flet_js.start_connection(self.receiveCallback);
+    self.appStarted = true;
     self.postMessage("initialized");
 };
 
@@ -39,3 +44,8 @@ self.onmessage = async (event) => {
         flet_js.send(event.data);
     }
 };
+
+// An error inside an async function does not reach the page by itself.
+self.addEventListener("unhandledrejection", (event) => {
+    if (!self.appStarted) setTimeout(() => { throw event.reason; });
+});

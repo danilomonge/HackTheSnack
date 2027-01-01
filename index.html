@@ -106,6 +106,22 @@
   <meta property="og:url" content="https://danilomonge.github.io/HackTheSnack/">
   <meta property="og:image" content="https://danilomonge.github.io/HackTheSnack/icons/Icon-512.png">
   <meta name="twitter:card" content="summary">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <style>
+    #loading { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 20px; padding: 24px; box-sizing: border-box; background: #fff; color: #2b321f;
+      font: 16px/1.5 system-ui, sans-serif; text-align: center; }
+    #loading img { width: min(420px, 80vw); height: auto; }
+    #loading p { margin: 0; max-width: 34em; }
+    #loading-bar { width: min(240px, 60vw); height: 6px; border-radius: 3px; background: #f0f4e3; overflow: hidden; }
+    #loading-bar::after { content: ""; display: block; width: 40%; height: 100%; border-radius: 3px;
+      background: #2b321f; animation: loading 1.4s ease-in-out infinite; }
+    #loading.failed #loading-bar { display: none; }
+    @keyframes loading { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+    @media (prefers-reduced-motion: reduce) { #loading-bar::after { width: 100%; animation: none; opacity: .5; } }
+  </style>
 </head>
 
 <body>
@@ -118,4 +134,31 @@
   <script src="flutter_bootstrap.js" async=""></script>
 
 
+  <script id="loading-script">
+    (function () {
+      const box = document.createElement("div");
+      box.id = "loading";
+      box.setAttribute("role", "status");
+      box.innerHTML = '<img src="Title.png" width="2400" height="290" alt="Hack the Snack">' +
+        '<div id="loading-bar"></div><p>Loading the app</p>';
+      document.body.append(box);
+      const text = box.querySelector("p");
+      const slow = setTimeout(() => {
+        text.textContent = "Still loading. The first visit takes longer because the app has to be downloaded once.";
+      }, 10000);
+      const fail = () => {
+        clearTimeout(slow);
+        box.classList.add("failed");
+        text.textContent = "The app could not be loaded. Please check your connection and reload the page.";
+      };
+      const done = (event) => {
+        if (event.data === "initialized") return;  // the next message draws the first page
+        pythonWorker.removeEventListener("message", done);
+        clearTimeout(slow);
+        requestAnimationFrame(() => requestAnimationFrame(() => box.remove()));
+      };
+      pythonWorker.addEventListener("message", done);
+      pythonWorker.addEventListener("error", fail);
+    })();
+  </script>
 </body></html>
