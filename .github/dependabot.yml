@@ -15,6 +15,9 @@ updates:
       # together with the flet/Flutter pins of the web build in .github/workflows/deploy.yml.
       - dependency-name: flet
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # flet-web 0.28.3 (flet run --web) does not start with newer releases. Moves together with Flet.
+      - dependency-name: fastapi
+        versions: [">=0.116"]
 
   - package-ecosystem: github-actions
     directory: /
