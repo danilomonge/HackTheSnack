@@ -5,4 +5,4 @@ numpy>=2.0.2,<3
 httpx==0.29.0
 pytest==9.2.0
 # flet-web 0.28.3 (flet run --web) breaks with newer FastAPI releases.
-fastapi<0.116
+fastapi<0.171
