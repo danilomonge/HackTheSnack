@@ -11,7 +11,7 @@ _flutter.buildConfig = {"engineRevision":"18b71d647a292a980abb405ac7d16fe1f0b204
 
 _flutter.loader.load({
     serviceWorkerSettings: {
-        serviceWorkerVersion: "1670261586",
+        serviceWorkerVersion: "1543017361",
     },
     onEntrypointLoaded: async function (engineInitializer) {
         const appRunner = await engineInitializer.initializeEngine({useColorEmoji: useColorEmoji});
