@@ -1,5 +1,6 @@
 import flet as ft
 import random
+from backend.data_base_manager import session
 from backend.data_base_manager.product_details_manager import ProductDetailsManager
 from backend.translation import Translation
 from frontend.src.styles import Styles
@@ -30,7 +31,7 @@ class RecipesView:
     def __init__(self, page: ft.Page):
         self.page = page
         self.recipe_titles = {}
-        self.recipe_images = ["recipe_img.png"]
+        self.recipe_images = ["recipe_img.webp"]
         self.recipe_overlay = None
         self.recipe_total = DEFAULT_TOTAL
         self.photo_versions: dict[int, int] = {}
@@ -63,20 +64,43 @@ class RecipesView:
         try:
             self.recipe_titles = Translation.collect_product_dict(raise_errors=True)
         except Exception:
-            self.recipes_row.controls.clear()
-            self.recipes_row.controls.append(
-                ft.Text(
-                    "The database service is offline or still starting up. Please reload the page in a moment.",
-                    size=16,
-                    color=Styles.RED_COLOR,
-                    weight=ft.FontWeight.BOLD,
+            self.recipes_row.controls = [
+                ft.Column(
+                    [
+                        ft.Text(
+                            "The database service is offline or still starting up.",
+                            size=16,
+                            color=Styles.RED_COLOR,
+                            weight=ft.FontWeight.BOLD,
+                            text_align=ft.TextAlign.CENTER,
+                        ),
+                        Styles.retry_button(self.retry),
+                    ],
+                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                 )
-            )
+            ]
             self.page.update()
             return
+        # The names are enough to start; photos and calories follow.
+        self.filter_recipes(self.search_text)
         self.photo_versions = ProductDetailsManager.photo_versions()
         self.nutrition = ProductDetailsManager.nutrition()
         self.filter_recipes(self.search_text)
+
+    def retry(self, e=None) -> None:
+        self.recipes_row.controls = [self.loading_row()]
+        self.page.update()
+        self.load_recipes()
+
+    @staticmethod
+    def loading_row() -> ft.Row:
+        return ft.Row(
+            [
+                ft.ProgressRing(width=16, height=16, stroke_width=2, color=Styles.TEXT_COLOR),
+                ft.Text("Loading recipes...", color=Styles.TEXT_COLOR, italic=True),
+            ],
+            alignment=ft.MainAxisAlignment.CENTER,
+        )
 
     def sort_recipes(self, order: str) -> None:
         self.sort_order = order
@@ -185,7 +209,7 @@ class RecipesView:
                 border_radius=Styles.BORDER_RADIUS,
                 padding=10,
                 width=250,
-                height=225 if self.nutrition else 200,
+                height=225,  # with room for the calories, so that the cards do not jump
                 margin=5,
                 ink=True,
                 on_click=self.create_recipe_handler(title),
@@ -485,6 +509,9 @@ class RecipesView:
             )
             self.page.overlay.append(self.recipe_overlay)
         self.recipe_overlay.content.content = content
+        if not self.recipe_overlay.open:
+            # Escape or a click beside the dialog closes it, except where a description may be half written.
+            self.recipe_overlay.modal = bool(session.username())
         # Default insets (40 px per side) would leave too little room on phones.
         self.recipe_overlay.inset_padding = (
             ft.padding.symmetric(horizontal=12, vertical=24) if Styles.is_compact(self.page) else None
@@ -514,15 +541,7 @@ class RecipesView:
         Returns:
             ft.Container: The main container for the RecipesView.
         """
-        self.recipes_row.controls.append(
-            ft.Row(
-                [
-                    ft.ProgressRing(width=16, height=16, stroke_width=2, color=Styles.TEXT_COLOR),
-                    ft.Text("Loading recipes...", color=Styles.TEXT_COLOR, italic=True),
-                ],
-                alignment=ft.MainAxisAlignment.CENTER,
-            )
-        )
+        self.recipes_row.controls.append(self.loading_row())
 
         search_field = ft.TextField(
             label="Search recipes",

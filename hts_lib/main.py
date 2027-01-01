@@ -5,6 +5,7 @@ Run in the browser:   cd hts_lib && flet run --web main.py
 Static web build:     cd hts_lib && flet build web   (see README)
 """
 
+import asyncio
 import os
 import sys
 from urllib.parse import urlsplit
@@ -27,6 +28,29 @@ from frontend.src.views.account_view import remember_session, restore_session
 
 #: Routes the app knows; anything else shows the home page.
 ROUTES = ("/", "/generator", "/recipes", "/statistics", "/about", "/account")
+APP_NAME = "Hack The Snack"
+#: Names for the browser tab, its history and screen readers.
+PAGE_NAMES = {
+    "/generator": "Recipe Generator",
+    "/recipes": "Recipes",
+    "/statistics": "Statistics",
+    "/about": "About us",
+    "/account": "Account",
+}
+
+
+def page_title(route: str) -> str:
+    return f"{PAGE_NAMES[route]} | {APP_NAME}" if route in PAGE_NAMES else APP_NAME
+
+
+async def preload_generator() -> None:
+    """
+    Loads the modules of the generator (above all NumPy) while the home page is read;
+    otherwise the first click on "Recipe Generator" waits for them.
+    """
+    await asyncio.sleep(0.5)  # the home page is drawn first
+    import frontend.src.add_product_table.table_ui.product_table_ui  # noqa: F401
+    import backend.recipe_generator  # noqa: F401
 
 
 def initial_route(route: str) -> str:
@@ -50,7 +74,7 @@ def main(page: ft.Page):
     Sets up the page, resolves the backend URLs and renders the view of the
     current route (Home, Recipe Generator, Recipes, Statistics, About us).
     """
-    page.title = "Hack The Snack"
+    page.title = APP_NAME
     # The colours are designed for a light page. Following a dark system theme
     # made dialogs dark, with their dark text and OK button unreadable.
     page.theme_mode = ft.ThemeMode.LIGHT
@@ -123,6 +147,7 @@ def main(page: ft.Page):
         Replaces the visible view with the one for ``page.route``.
         """
         route = page.route if page.route in ROUTES else "/"
+        page.title = page_title(route)
         page.views.clear()
 
         if route == "/account":
@@ -220,6 +245,7 @@ def main(page: ft.Page):
     page.run_task(restore_session, page, route_change)
     # Open the route from the URL (e.g. a shared link to #/recipes), not always Home.
     page.go(initial_route(page.route))
+    page.run_task(preload_generator)
 
 
 # Started at import time (no __main__ guard) so the same file works for

@@ -21,6 +21,8 @@ class StatisticsView:
         self.ingredient_dropdown = ft.Dropdown()
         self.status_text = ft.Text("", size=Styles.FEEDBACK_FONT_SIZE, color=Styles.TEXT_COLOR,
                                    text_align=ft.TextAlign.CENTER)
+        self.retry_button = Styles.retry_button(lambda e: self.load_dropdown_data())
+        self.retry_button.visible = False
         self.chart_container = ft.Container()
         self.product_dict = {}
         self.ingredient_dict = {}
@@ -432,13 +434,15 @@ class StatisticsView:
         """Fetches products and ingredients and fills the dropdowns."""
         self.status_text.value = "Loading products… The database may need up to a minute to wake up."
         self.status_text.color = Styles.TEXT_COLOR
+        self.retry_button.visible = False
         self.page.update()
 
         try:
             dropdown_product_data, dropdown_ingredient_data = self.get_products_and_ingredients()
         except Exception:
-            self.status_text.value = "The database service is offline or still starting up. Please reload the page in a moment."
+            self.status_text.value = "The database service is offline or still starting up."
             self.status_text.color = Styles.RED_COLOR
+            self.retry_button.visible = True
             self.page.update()
             return
         self.product_dropdown.options = [ft.dropdown.Option(item) for item in dropdown_product_data]
@@ -498,6 +502,7 @@ class StatisticsView:
                             ),
                             buttons_row,
                             self.status_text,
+                            self.retry_button,
                             self.chart_container,  # Chart placeholder
                         ],
                         horizontal_alignment=ft.CrossAxisAlignment.CENTER,

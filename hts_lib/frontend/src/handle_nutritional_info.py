@@ -142,7 +142,7 @@ class NutritionalInfoHandler:
         self.dialog = getattr(page, "_hts_nutrition_dialog", None)
         if self.dialog is None:
             self.dialog = ft.AlertDialog(
-                modal=True,
+                modal=False,  # only shows values: Escape or a click beside it closes it
                 title=ft.Text("Nutrition Info", size=16, weight=ft.FontWeight.BOLD),
                 actions=[
                     ft.TextButton(
@@ -159,7 +159,7 @@ class NutritionalInfoHandler:
 
     def show_nutritional_info(self, ingredient_name: str, amount: float):
         self.dialog.title = ft.Text(
-            f"{ingredient_name} — Estimated Nutrition Info",
+            f"{ingredient_name}: estimated nutrition",
             size=15,
             weight=ft.FontWeight.BOLD,
         )

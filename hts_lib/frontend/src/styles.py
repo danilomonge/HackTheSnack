@@ -179,6 +179,11 @@ class Styles:
 
 
     @staticmethod
+    def retry_button(on_click) -> ft.ElevatedButton:
+        """Shown with a loading error; reloading the whole app would take much longer."""
+        return Styles.build_button("Try again", icon=ft.Icons.REFRESH, on_click=on_click)
+
+    @staticmethod
     def build_title(text: str, page=None):
             """
             Creates the main title of the page (smaller on phones when ``page`` is given).

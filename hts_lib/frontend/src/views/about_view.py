@@ -75,7 +75,7 @@ class AboutView:
                     ),
                     ft.Container(
                         content=ft.Image(
-                            src="Group-1.JPG",
+                            src="Group-1.webp",
                             semantics_label="The four team members",
                             fit=ft.ImageFit.CONTAIN,
                         ),
@@ -85,10 +85,10 @@ class AboutView:
                     ft.Container(
                         content=ft.Row(
                             controls=[
-                                self.team_member("Emilio", "Cognitive Science", "Emilio.JPG", "https://github.com/ERibelles12", "ERibelles12"),
-                                self.team_member("Danilo", "Medical Informatics", "Danilo.JPG", "https://github.com/danilomonge", "danilomonge"),
-                                self.team_member("Jana", "Media Informatics", "Jana.JPG", "https://github.com/jd-janadanner", "jd-janadanner"),
-                                self.team_member("Katja", "Cognitive Science", "Katja.JPG", "https://github.com/katja-gf", "katja-gf"),
+                                self.team_member("Emilio", "Cognitive Science", "Emilio.webp", "https://github.com/ERibelles12", "ERibelles12"),
+                                self.team_member("Danilo", "Medical Informatics", "Danilo.webp", "https://github.com/danilomonge", "danilomonge"),
+                                self.team_member("Jana", "Media Informatics", "Jana.webp", "https://github.com/jd-janadanner", "jd-janadanner"),
+                                self.team_member("Katja", "Cognitive Science", "Katja.webp", "https://github.com/katja-gf", "katja-gf"),
                             ],
                             alignment=ft.MainAxisAlignment.CENTER,
                             wrap=True,
@@ -100,7 +100,7 @@ class AboutView:
                     ),
                     ft.Container(
                         content=ft.Image(
-                            src="Group-2.JPG",
+                            src="Group-2.webp",
                             semantics_label="The four team members",
                             fit=ft.ImageFit.CONTAIN,
                         ),

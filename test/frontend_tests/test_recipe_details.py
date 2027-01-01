@@ -108,9 +108,9 @@ def test_cards_show_the_photo_or_the_general_picture(api):
     view.filtered_titles = ["SPREAD"]
     view.on_photo_change(7, 2)
     assert view.card_image("SPREAD").src == "photo-7-2"
-    assert view.card_image("BREAD").src == "recipe_img.png"
+    assert view.card_image("BREAD").src == "recipe_img.webp"
     view.on_photo_change(7, None)
-    assert view.card_image("SPREAD").src == "recipe_img.png"
+    assert view.card_image("SPREAD").src == "recipe_img.webp"
 
 
 def test_only_details_are_requested_with_the_login(monkeypatch):

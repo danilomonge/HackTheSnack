@@ -132,3 +132,20 @@ def test_colours_are_never_repeated():
     colors = [Styles.series_color(index) for index in range(12)]
     assert len(set(colors[:8])) == 8
     assert set(colors[8:]) == {Styles.SERIES_REST_COLOR}
+
+
+def test_failed_loading_offers_to_try_again(monkeypatch):
+    view = StatisticsView(Page())  # type: ignore[arg-type]
+    view.build()
+
+    def offline():
+        raise OSError
+
+    monkeypatch.setattr(view, "get_products_and_ingredients", offline)
+    view.load_dropdown_data()
+    assert view.retry_button.visible
+
+    monkeypatch.setattr(view, "get_products_and_ingredients", lambda: (["COLA"], ["SUGAR"]))
+    view.retry_button.on_click(None)
+    assert not view.retry_button.visible
+    assert view.status_text.value == statistics_view.HINT

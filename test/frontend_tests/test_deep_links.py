@@ -29,3 +29,9 @@ def test_desktop_uses_the_page_route(app, monkeypatch):
     monkeypatch.setitem(sys.modules, "flet_js", None)  # not importable
     assert app.initial_route("/about") == "/about"
     assert app.initial_route("") == "/"
+
+
+def test_every_page_has_its_own_title(app):
+    titles = [app.page_title(route) for route in app.ROUTES]
+    assert len(set(titles)) == len(app.ROUTES)
+    assert app.page_title("/") == "Hack The Snack"
