@@ -95,14 +95,14 @@ def test_handle_submit():
     page = testPage()
 
     handler_module.ProductSubmitHandler.handle_submit(name_input, [row1, row2], msg, page, fake_store_values_callback, fake_loading_indicator)  # type: ignore[arg-type]
-    assert msg.value == "✅ Product is valid. Recipe generated!"
+    assert msg.value == "Product is valid. Recipe generated!"
     assert msg.color == Styles.GREEN_COLOR
     assert page.updated  # type: ignore[arg-type]
 
     # Case 2: empty product name → should print error message
     name_input = testField("   ")
     handler_module.ProductSubmitHandler.handle_submit(name_input, [row1, row2], msg, page, fake_store_values_callback, fake_loading_indicator)  # type: ignore[arg-type]
-    assert msg.value == "⚠️ Please enter a product name."
+    assert msg.value == "Please enter a product name."
     assert msg.color == Styles.RED_COLOR
 
     # Case 3: one ingredient missing name → should print error message

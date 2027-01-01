@@ -1,9 +1,14 @@
 """Phone layout: views fit narrow screens without changing the control structure."""
 
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+import flet as ft
 import pytest
 
 from frontend.src.add_product_table.logic.data_builder import IngredientDataBuilder
 from frontend.src.add_product_table.table_ui.product_table_ui import ProductTableUI
+from frontend.src.create_result_table.result_table_ui import RecipeResultUI
 from frontend.src.navbar import NavigationBar
 from frontend.src.styles import Styles
 
@@ -74,7 +79,7 @@ def test_desktop_layout_is_unchanged():
     row = ui.ingredient_manager.ingredients[0]
     assert row.width == 600
     assert row.content.wrap is False
-    assert [c.width for c in row.content.controls] == [210, 194, 32]
+    assert [c.width for c in row.content.controls] == [210, 228, 44]  # 44 px tap areas
 
 
 def test_phone_navbar_wraps_instead_of_overflowing():
@@ -85,3 +90,13 @@ def test_phone_navbar_wraps_instead_of_overflowing():
     assert compact_bar.height is None  # grows to two lines
     assert desktop_bar.content.content.wrap is False
     assert desktop_bar.height == 70
+
+
+def test_recipe_is_scrolled_into_view_only_below_the_form():
+    for width, scrolls in ((390, True), (800, True), (1440, False)):
+        page, ui = _generator(width)
+        column = ft.Column([ui.build_table_ui()])
+        column.scroll_to = MagicMock()  # type: ignore[method-assign]
+        page.views = [SimpleNamespace(route="/generator", controls=[None, column])]
+        RecipeResultUI.display_recipe_result(page, {"Water": {"mean": 100.0, "variation": 0.0}}, scroll=True)
+        assert column.scroll_to.called is scrolls

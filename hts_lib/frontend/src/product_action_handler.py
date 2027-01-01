@@ -28,7 +28,7 @@ class ProductActionHandler:
         """
         found = ProductActionHandler.check_if_product_exists(product_name_field, feedback_text, page)
         if found:
-            ProductActionHandler._set_feedback(feedback_text, "✅ Product found.", Styles.GREEN_COLOR)
+            ProductActionHandler._set_feedback(feedback_text, "Product found.", Styles.GREEN_COLOR)
             page.update()
 
     @staticmethod
@@ -41,7 +41,7 @@ class ProductActionHandler:
         product_name = (product_name_field.value or "").strip()
         if not product_name:
             ProductActionHandler._set_feedback(
-                feedback_text, "⚠️ Please enter a product name to search.", Styles.RED_COLOR
+                feedback_text, "Please enter a product name to search.", Styles.RED_COLOR
             )
             page.update()
             return None
@@ -63,12 +63,12 @@ class ProductActionHandler:
         if response.status_code == 404:
             ProductActionHandler._set_feedback(
                 feedback_text,
-                "❌ Product not found. Enter its ingredients and press Submit Product to analyze it.",
+                "Product not found. Enter its ingredients and press Submit Product to analyze it.",
                 Styles.RED_COLOR,
             )
         else:
             ProductActionHandler._set_feedback(
-                feedback_text, f"❌ Search failed (HTTP {response.status_code}). Please try again.", Styles.RED_COLOR
+                feedback_text, f"Search failed (HTTP {response.status_code}). Please try again.", Styles.RED_COLOR
             )
         page.update()
         return False
@@ -91,7 +91,7 @@ class ProductActionHandler:
         try:
             response = ProductManager.find_product(product_name_field.value or "")
             if response.status_code != 200:
-                ProductActionHandler._set_feedback(feedback_text, "❌ Product not found.", Styles.RED_COLOR)
+                ProductActionHandler._set_feedback(feedback_text, "Product not found.", Styles.RED_COLOR)
                 page.update()
                 return False
 
@@ -101,7 +101,7 @@ class ProductActionHandler:
 
             if not recipe_dict:
                 ProductActionHandler._set_feedback(
-                    feedback_text, "ℹ️ This product has no saved ingredients yet.", Styles.TEXT_COLOR
+                    feedback_text, "This product has no saved ingredients yet.", Styles.TEXT_COLOR
                 )
                 page.update()
                 return False
@@ -110,7 +110,7 @@ class ProductActionHandler:
             DataFiller.fill_rows_from_data(recipe_dict, ingredient_manager)
             ProductActionHandler._set_feedback(
                 feedback_text,
-                f"✅ Loaded {len(recipe_dict)} ingredient(s). Add the known percentages and press Submit Product.",
+                f"Loaded {len(recipe_dict)} ingredient(s). Add the known percentages and press Submit Product.",
                 Styles.GREEN_COLOR,
             )
             page.update()
@@ -133,16 +133,16 @@ class ProductActionHandler:
         """
         product_name = (product_name_field.value or "").strip()
         if not product_name:
-            return False, "⚠️ Please enter a product name before saving."
+            return False, "Please enter a product name before saving."
         if not result_dict:
-            return False, "⚠️ Generate a recipe with Submit Product before saving."
+            return False, "Generate a recipe with Submit Product before saving."
 
         try:
             response = RecipeManager.save(product_name, result_dict)
             if response.status_code != 201:
                 if response.status_code == 429:
-                    return False, "⏳ Too many requests right now. Please wait a minute and save again."
-                return False, f"❌ The recipe could not be saved (HTTP {response.status_code}). Please try again."
+                    return False, "Too many requests right now. Please wait a minute and save again."
+                return False, f"The recipe could not be saved (HTTP {response.status_code}). Please try again."
             saved = response.json()["data"]
             store_values_callback(
                 product_id=saved["productId"],
@@ -150,7 +150,7 @@ class ProductActionHandler:
                 recipe_ids=saved["recipeIds"],
                 result_dict=result_dict,
             )
-            return True, f"✅ Recipe for “{product_name}” saved. You can find it in Recipes."
+            return True, f"Recipe for “{product_name}” saved. You can find it in Recipes."
         except Exception as ex:
             return False, ProductActionHandler.get_user_friendly_error_message(ex)
 
@@ -160,18 +160,18 @@ class ProductActionHandler:
         Turns a technical exception into a message the user understands.
         """
         if isinstance(ex, session.LoginRequired):
-            return "🔒 Log in (top menu) to save recipes. Your recipe stays here."
+            return "Log in (top menu) to save recipes. Your recipe stays here."
         if isinstance(ex, session.NotOwner):
-            return "🔒 This product belongs to another account. Save it under a different name."
+            return "This product belongs to another account. Save it under a different name."
         error_message = str(ex).lower()
         if "429" in error_message:
-            return "⏳ Too many requests right now. Please wait a minute and try again."
+            return "Too many requests right now. Please wait a minute and try again."
         if any(
             word in error_message
             for word in ("connection", "timeout", "timed out", "temporarily unavailable", "network", "failed to fetch")
         ):
             return (
-                "⚠️ The database service is offline or still starting up.\n"
+                "The database service is offline or still starting up.\n"
                 "Please try again in a moment."
             )
-        return "⚠️ Something went wrong while contacting the database. Please try again."
+        return "Something went wrong while contacting the database. Please try again."

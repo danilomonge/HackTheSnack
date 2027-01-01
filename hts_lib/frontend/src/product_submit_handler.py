@@ -71,7 +71,7 @@ class ProductSubmitHandler:
             result_dict = RecipeGenerator.generate_recipe(ingredient_dict, targets)
         except Exception as ex:
             feedback_text.value = (
-                "⚠️ Recipe generation is temporarily unavailable. "
+                "Recipe generation is temporarily unavailable. "
                 f"Details: {str(ex)}"
             )
             feedback_text.color = Styles.RED_COLOR
@@ -82,18 +82,18 @@ class ProductSubmitHandler:
 
         # Set feedback message depending on result
         if result_dict:
-            feedback_text.value = "✅ Product is valid. Recipe generated!"
+            feedback_text.value = "Product is valid. Recipe generated!"
             if targets:
                 misfits = targets.misfits([data["mean"] / 100 for data in result_dict.values()])
                 if misfits:
                     note += (
-                        f"\n⚠️ These ingredients cannot add up to the printed {_labels(misfits)}. "
+                        f"\nThese ingredients cannot add up to the printed {_labels(misfits)}. "
                         "Please check the values."
                     )
             feedback_text.value += note
             feedback_text.color = Styles.GREEN_COLOR
         else:
-            feedback_text.value = "❌ Unable to generate recipe with this input. Please try different values."
+            feedback_text.value = "Unable to generate recipe with this input. Please try different values."
             feedback_text.color = Styles.RED_COLOR
 
         feedback_text.size = Styles.FEEDBACK_FONT_SIZE
@@ -103,7 +103,7 @@ class ProductSubmitHandler:
         store_values_callback(None, None, None, result_dict = result_dict)
 
         # Display the recipe result
-        RecipeResultUI.display_recipe_result(page, result_dict)
+        RecipeResultUI.display_recipe_result(page, result_dict, scroll=bool(result_dict))
 
         return result_dict  # type: ignore
 
@@ -119,7 +119,7 @@ class ProductSubmitHandler:
 
         facts = []
         for number, name in enumerate(names, start=1):
-            feedback_text.value = f"⏳ Looking up ingredient {number} of {len(names)}…"
+            feedback_text.value = f"Looking up ingredient {number} of {len(names)}…"
             feedback_text.color = Styles.TEXT_COLOR
             feedback_text.size = Styles.FEEDBACK_FONT_SIZE
             page.update()
@@ -127,15 +127,15 @@ class ProductSubmitHandler:
                 facts.append(nutrition.nutrition_facts(name, page))
             except Exception:
                 return None, (
-                    "\n⚠️ The nutrition label was not used: the nutrition data could not be loaded. "
+                    "\nThe nutrition label was not used: the nutrition data could not be loaded. "
                     "Please submit again in a moment."
                 )
         targets = nutrition_targets.build(printed, facts)
         note = ""
         unused = [key for key in printed if targets is None or key not in targets.keys]
         if unused:
-            note += f"\nℹ️ Not used, too few ingredients with data: {_labels(unused)}."
+            note += f"\nNot used, too few ingredients with data: {_labels(unused)}."
         unknown = [name for name, fact in zip(names, facts) if not fact]
         if unknown and targets:
-            note += f"\nℹ️ No nutrition data for: {', '.join(unknown)}."
+            note += f"\nNo nutrition data for: {', '.join(unknown)}."
         return targets, note

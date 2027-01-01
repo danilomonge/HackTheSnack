@@ -61,14 +61,18 @@ class IngredientRowManager:
         return ft.TextField(
             label="Percentage",
             hint_text="00.00",
-            width=120,
+            width=self._percent_width(),
             suffix_text="%",
             suffix_style=ft.TextStyle(),
-            keyboard_type=ft.KeyboardType.TEXT,
+            keyboard_type=ft.KeyboardType.TEXT,  # NUMBER opens a keyboard without a decimal point on iPhones.
             on_change=InputValidator.fix_input_while_typing(last_valid, page, self.on_user_input_change),
             data={"last_valid": last_valid, "rows": self.ingredients, "row": None},
             **style
         )
+
+    def _percent_width(self) -> float:
+        """120, or less on very narrow phones so that the delete button stays on the same line."""
+        return max(90.0, min(120.0, Styles.fit_width(self.page, 600) - 170))
 
     def percent_section(self, percent_input):
         """
@@ -89,7 +93,7 @@ class IngredientRowManager:
                         Styles.TEXT_COLOR,
                         "Decrease by 1%",
                     ),
-                    width=32,
+                    width=Styles.TOUCH_TARGET,
                     alignment=ft.alignment.center,
                 ),
                 percent_input,
@@ -100,12 +104,12 @@ class IngredientRowManager:
                         Styles.TEXT_COLOR,
                         "Increase by 1%",
                     ),
-                    width=32,
+                    width=Styles.TOUCH_TARGET,
                     alignment=ft.alignment.center,
                 ),
             ],
             alignment=ft.MainAxisAlignment.CENTER,
-            spacing=5,
+            spacing=2 if Styles.is_compact(self.page) else 5,
         )
 
     def _adjust_percentage(self, percent_input: ft.TextField, step: float):
@@ -136,16 +140,18 @@ class IngredientRowManager:
             content=ft.Row(
                 controls=[
                     ft.Container(content=name_input, width=name_width, padding=5, alignment=ft.alignment.center),
-                    ft.Container(content=percent_section, width=194, padding=5, alignment=ft.alignment.center),
+                    ft.Container(content=percent_section, width=self._percent_width() + (92 if compact else 108),
+                                 padding=0 if compact else 5, alignment=ft.alignment.center),
                     ft.Container(
                         content=Styles.icon_button(ft.Icons.DELETE,lambda e: on_delete(), Styles.RED_COLOR, "Remove ingredient"),
-                        width=32,
+                        width=Styles.TOUCH_TARGET,
                         alignment=ft.alignment.center,
                     ),
                 ],
                 alignment=ft.MainAxisAlignment.CENTER,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=8 if compact else 20,
+                # A little less on very narrow phones, where every pixel counts.
+                spacing=20 if not compact else 8 if self._percent_width() == 120 else 4,
                 run_spacing=4,
                 wrap=compact,
             ),

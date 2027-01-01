@@ -97,6 +97,22 @@ jobs:
       - name: Fill in page metadata
         run: python .github/scripts/web_metadata.py hts_lib/pyproject.toml hts_lib/build/web
 
+      # The compiled modules must match the Python inside Pyodide (3.12).
+      - name: Setup Python of the web runtime
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Shorten the start
+        run: python .github/scripts/web_startup.py hts_lib/build/web
+
+      # Runs the finished app archive in the same Pyodide release as the browser.
+      - name: Try the published app in Pyodide
+        run: |
+          VERSION=$(grep -oP 'pyodide/v\K[0-9.]+(?=/)' hts_lib/build/web/python-worker.js)
+          npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/pyodide" "pyodide@$VERSION"
+          node .github/scripts/try_app.cjs "$RUNNER_TEMP/pyodide" hts_lib/build/web/assets/app/app.zip
+
       - name: Upload build
         uses: actions/upload-artifact@v7
         with:

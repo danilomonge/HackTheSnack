@@ -9,7 +9,8 @@ class NavigationBar:
 
     def _button_style(self, is_active: bool, hovered: bool = False):
         return ft.ButtonStyle(
-            bgcolor=Styles.NAVBAR_HOVER_COLOR if hovered else Styles.NAVBAR_COLOR,
+            bgcolor=Styles.NAVBAR_ACTIVE_BACKGROUND if is_active
+            else Styles.NAVBAR_HOVER_COLOR if hovered else Styles.NAVBAR_COLOR,
             color=Styles.NAVBAR_ACTIVE_COLOR if is_active else Styles.NAVBAR_TEXT_COLOR,
             text_style=ft.TextStyle(
                 size=self._text_size(),

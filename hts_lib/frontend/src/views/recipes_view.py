@@ -66,7 +66,7 @@ class RecipesView:
             self.recipes_row.controls.clear()
             self.recipes_row.controls.append(
                 ft.Text(
-                    "⚠️ The database service is offline or still starting up. Please reload the page in a moment.",
+                    "The database service is offline or still starting up. Please reload the page in a moment.",
                     size=16,
                     color=Styles.RED_COLOR,
                     weight=ft.FontWeight.BOLD,
@@ -207,7 +207,7 @@ class RecipesView:
             return [
                 ft.Container(
                     content=ft.Text(
-                        "⚠️ This recipe doesn't have any ingredients.",
+                        "This recipe doesn't have any ingredients.",
                         size=16,
                         color=Styles.TEXT_COLOR,
                         weight=ft.FontWeight.BOLD
@@ -443,7 +443,7 @@ class RecipesView:
         except Exception:
             error = ft.Container(
                 content=ft.Text(
-                    "⚠️ The recipe could not be loaded. Please try again in a moment.",
+                    "The recipe could not be loaded. Please try again in a moment.",
                     color=Styles.RED_COLOR,
                     weight=ft.FontWeight.BOLD,
                 ),
@@ -551,7 +551,7 @@ class RecipesView:
 
         column_content = ft.Column(
             controls=[
-                Styles.build_title("All Recipes"),
+                Styles.build_title("All Recipes", self.page),
                 ft.Row(
                     [search_field, sort_field],
                     alignment=ft.MainAxisAlignment.CENTER,
