@@ -12,8 +12,9 @@ class DataFiller:
 
     @staticmethod
     def fill_rows_from_data(
-        ingredient_data: dict[str, float],
-        ingredient_manager: "IngredientRowManager"
+        ingredient_data: dict[str, float | None],
+        ingredient_manager: "IngredientRowManager",
+        with_percentages: bool = False,
     ) -> None:
         """
         Receive a dictionary with ingredients and percentages, and fill in the lines in the UI.
@@ -21,6 +22,7 @@ class DataFiller:
         Args:
             ingredient_data (dict[str, float]): Dictionary with name and percentage of ingredients.
             ingredient_manager (IngredientRowManager): Instance of the ingredient manager.
+            with_percentages (bool): Fill in the known percentages too; otherwise they are left to the user.
         """
 
         ingredient_manager.clear_ingredient_rows()
@@ -38,7 +40,7 @@ class DataFiller:
 
             # Fill values
             name_input.value = name
-            percent_input.value = ""  #f"{percentage:.2f}"
+            percent_input.value = f"{round(percentage, 2):g}" if with_percentages and percentage else ""
         
         ingredient_manager.quantity_table.update()
 

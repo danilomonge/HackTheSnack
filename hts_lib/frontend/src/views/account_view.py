@@ -3,6 +3,7 @@
 import flet as ft
 
 from backend.data_base_manager import api_client, session
+from backend.data_base_manager.product_details_manager import ProductDetailsManager
 from frontend.src.styles import Styles
 
 STORAGE_KEY = "hackthesnack.session"
@@ -53,6 +54,8 @@ class AccountView:
             **{key: value for key, value in Styles.input_style().items() if key != "width"},
         )
         self.message = ft.Text(value="", color=Styles.RED_COLOR, text_align=ft.TextAlign.CENTER)
+        #: Photos that wait for a moderator; stays hidden for other accounts.
+        self.reviews = ft.Column(visible=False, horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=12)
 
     def submit(self, action: str) -> None:
         """``action`` is "login" or "register"."""
@@ -86,11 +89,12 @@ class AccountView:
         if session.username():
             controls = [
                 Styles.build_subtitle(f"Logged in as {session.username()}"),
-                ft.Text("Recipes you save belong to you: only you can change them.", color=Styles.TEXT_COLOR,
+                ft.Text("Recipes you save belong to you: only you can change them, and only you see the private ones.", color=Styles.TEXT_COLOR,
                         text_align=ft.TextAlign.CENTER),
                 Styles.build_button(text="Recipe Generator", icon=ft.Icons.RESTAURANT_MENU,
                                     on_click=lambda e: self.page.go("/generator")),
                 Styles.build_button(text="Log out", icon=ft.Icons.LOGOUT, on_click=lambda e: self.log_out()),
+                self.reviews,
             ]
         else:
             controls = [
@@ -112,10 +116,75 @@ class AccountView:
                 self.message,
             ]
         return ft.Container(
-            content=ft.Column(controls, horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=16),
+            content=ft.Column(controls, horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=16,
+                              scroll=ft.ScrollMode.AUTO),
             padding=24,
-            alignment=ft.alignment.center,
+            alignment=ft.alignment.top_center,
+            expand=True,
         )
+
+    # ------------------------------------------------------------- photo review
+
+    def load_reviews(self, message: str = "") -> None:
+        """Shows the photos that wait for a review, if this account is a moderator."""
+        if not session.token():
+            return
+        try:
+            pending = ProductDetailsManager.pending_photos()
+        except Exception:
+            return  # the account page works without them
+        if pending is None:
+            return
+        title = f"Photos to review ({len(pending)})" if pending else "No photos to review"
+        self.reviews.controls = [
+            Styles.build_subtitle(title),
+            *([ft.Text(message, color=Styles.RED_COLOR, text_align=ft.TextAlign.CENTER)] if message else []),
+            *(self._review_card(photo) for photo in pending),
+        ]
+        self.reviews.visible = True
+        self.page.update()
+
+    def _review_card(self, photo: dict) -> ft.Control:
+        width = Styles.fit_width(self.page, 360, margin=48)
+        address = ProductDetailsManager.photo_url(photo["productId"], photo["photoVersion"], photo["photoKey"])
+        return ft.Container(
+            content=ft.Column(
+                [
+                    ft.Text(photo["name"], size=18, weight=ft.FontWeight.BOLD, color=Styles.TEXT_COLOR,
+                            text_align=ft.TextAlign.CENTER),
+                    ft.Image(src=address, height=240, fit=ft.ImageFit.CONTAIN,
+                             semantics_label=f"Photo of {photo['name']}",
+                             error_content=ft.Text("The photo could not be loaded.", color=Styles.TEXT_COLOR)),
+                    ft.Row(
+                        [
+                            Styles.build_button("Approve", icon=ft.Icons.CHECK,
+                                                on_click=lambda e: self.review(photo, True)),
+                            Styles.build_button("Remove", icon=ft.Icons.DELETE_OUTLINE,
+                                                on_click=lambda e: self.review(photo, False)),
+                        ],
+                        alignment=ft.MainAxisAlignment.CENTER,
+                        wrap=True,
+                    ),
+                ],
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            ),
+            bgcolor=Styles.BOX_COLOR,
+            border_radius=Styles.BORDER_RADIUS,
+            padding=12,
+            width=width,
+        )
+
+    def review(self, photo: dict, approved: bool) -> None:
+        try:
+            response = ProductDetailsManager.review_photo(photo["productId"], photo["photoVersion"], approved)
+            if response.status_code == 409:
+                self.load_reviews("The owner has changed this photo in the meantime. Please look at it again.")
+                return
+            response.raise_for_status()
+        except Exception:
+            self.load_reviews("That did not work. Please try again in a moment.")
+            return
+        self.load_reviews()
 
     def _show(self, message: str, color: str = Styles.RED_COLOR) -> None:
         self.message.value = message

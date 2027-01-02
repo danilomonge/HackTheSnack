@@ -123,7 +123,49 @@ class ProductActionHandler:
             return False
 
     @staticmethod
-    def handle_save_new_recipe(product_name_field, result_dict, store_values_callback) -> tuple[bool, str]:
+    def handle_barcode(barcode_field: ft.TextField, product_name_field: ft.TextField, ingredient_manager,
+                       nutrition_label, feedback_text: ft.Text) -> bool:
+        """
+        Fills the page with the product that has this barcode at Open Food Facts: name,
+        ingredients, printed percentages and nutrition label.
+
+        Returns:
+            bool: True if the table was filled.
+        """
+        from backend.data_base_manager import open_food_facts
+
+        def explain(message: str) -> bool:
+            ProductActionHandler._set_feedback(feedback_text, message, Styles.RED_COLOR)
+            return False
+
+        barcode = open_food_facts.clean_barcode(barcode_field.value)
+        if barcode is None:
+            return explain("Please enter the 8 to 14 digits below the barcode.")
+        try:
+            product = open_food_facts.find(barcode)
+        except Exception:
+            return explain("Open Food Facts cannot be reached right now. Please try again in a moment.")
+        if product is None:
+            return explain("Open Food Facts does not know this barcode. Please enter the ingredients yourself.")
+        if not product.ingredients:
+            return explain("Open Food Facts has no ingredients for this product. Please enter them yourself.")
+
+        if product.name:
+            product_name_field.value = product.name
+        DataFiller.fill_rows_from_data(dict(product.ingredients), ingredient_manager, with_percentages=True)
+        nutrition_label.fill(product.nutrition)
+        ProductActionHandler._set_feedback(
+            feedback_text,
+            f"Loaded {len(product.ingredients)} ingredient(s) from Open Food Facts. Volunteers wrote them: "
+            "please compare them with the package, then press Submit Product.",
+            Styles.GREEN_COLOR,
+        )
+        return True
+
+    @staticmethod
+    def handle_save_new_recipe(
+        product_name_field, result_dict, store_values_callback, private: bool = False
+    ) -> tuple[bool, str]:
         """
         Saves the generated recipe: product, ingredients, their associations and
         a new evaluation with the estimated percentages.
@@ -138,7 +180,7 @@ class ProductActionHandler:
             return False, "Generate a recipe with Submit Product before saving."
 
         try:
-            response = RecipeManager.save(product_name, result_dict)
+            response = RecipeManager.save(product_name, result_dict, private)
             if response.status_code != 201:
                 if response.status_code == 429:
                     return False, "Too many requests right now. Please wait a minute and save again."
@@ -150,6 +192,8 @@ class ProductActionHandler:
                 recipe_ids=saved["recipeIds"],
                 result_dict=result_dict,
             )
+            if saved.get("private"):
+                return True, f"Recipe for “{product_name}” saved. Only you can see it in Recipes."
             return True, f"Recipe for “{product_name}” saved. You can find it in Recipes."
         except Exception as ex:
             return False, ProductActionHandler.get_user_friendly_error_message(ex)
@@ -162,7 +206,7 @@ class ProductActionHandler:
         if isinstance(ex, session.LoginRequired):
             return "Log in (top menu) to save recipes. Your recipe stays here."
         if isinstance(ex, session.NotOwner):
-            return "This product belongs to another account. Save it under a different name."
+            return "This product belongs to another account. Save it under a different name or as a private recipe."
         error_message = str(ex).lower()
         if "429" in error_message:
             return "Too many requests right now. Please wait a minute and try again."

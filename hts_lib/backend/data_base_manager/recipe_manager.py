@@ -9,7 +9,7 @@ class RecipeManager:
     """
 
     @staticmethod
-    def save(product_name: str, result_dict: dict) -> httpx.Response:
+    def save(product_name: str, result_dict: dict, private: bool = False) -> httpx.Response:
         """
         Saves a generated recipe in one request: product, ingredient list and a new
         evaluation are all stored, or nothing is.
@@ -17,9 +17,10 @@ class RecipeManager:
         Args:
             product_name: name of the product.
             result_dict: ``{ingredient_name: {"mean": float, "variation": float}}`` in label order.
+            private: only this account sees the recipe. False never publishes a recipe that is private already.
 
         Returns:
-            httpx.Response: 201 with ``{"data": {"productId", "ingredientIds", "recipeIds", ...}}``.
+            httpx.Response: 201 with ``{"data": {"private", "productId", "ingredientIds", "recipeIds", ...}}``.
         """
         if not result_dict:
             raise ValueError("A recipe needs at least one ingredient.")
@@ -31,7 +32,10 @@ class RecipeManager:
             }
             for name, stats in result_dict.items()
         ]
-        return api_client.post("/recipe/save", {"productName": product_name, "items": items})
+        payload = {"productName": product_name, "items": items}
+        if private:
+            payload["private"] = True
+        return api_client.post("/recipe/save", payload)
 
     @staticmethod
     def find_product_ingredient_list(idProduct: int) -> httpx.Response:

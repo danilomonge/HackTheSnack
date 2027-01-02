@@ -34,7 +34,7 @@ class RecipesView:
         self.recipe_images = ["recipe_img.webp"]
         self.recipe_overlay = None
         self.recipe_total = DEFAULT_TOTAL
-        self.photo_versions: dict[int, int] = {}
+        self.photos: dict[int, tuple[int, str | None]] = {}  # version and key, see ProductDetailsManager
         self.nutrition: dict[int, dict] = {}
         self.sort_order = next(iter(SORT_ORDERS))
         self.search_text = ""
@@ -83,7 +83,7 @@ class RecipesView:
             return
         # The names are enough to start; photos and calories follow.
         self.filter_recipes(self.search_text)
-        self.photo_versions = ProductDetailsManager.photo_versions()
+        self.photos = ProductDetailsManager.photos()
         self.nutrition = ProductDetailsManager.nutrition()
         self.filter_recipes(self.search_text)
 
@@ -110,10 +110,10 @@ class RecipesView:
         """The photo of a recipe, or the general picture."""
         recipe_id = self.recipe_titles.get(title)
         placeholder = random.choice(self.recipe_images)
-        if recipe_id not in self.photo_versions:
+        if recipe_id not in self.photos:
             return ft.Image(src=placeholder, fit=ft.ImageFit.COVER)
         return ft.Image(
-            src=ProductDetailsManager.photo_url(recipe_id, self.photo_versions[recipe_id]),
+            src=ProductDetailsManager.photo_url(recipe_id, *self.photos[recipe_id]),
             width=230,
             height=130,
             fit=ft.ImageFit.COVER,
@@ -127,13 +127,18 @@ class RecipesView:
             return []
         return [ft.Text(f"{amount(facts, 'kcal')} per 100 g", size=13, color=Styles.TEXT_COLOR)]
 
-    def on_photo_change(self, recipe_id: int, version: int | None) -> None:
+    def on_photo_change(self, recipe_id: int, version: int | None, key: str | None = None) -> None:
         """The card in the list follows the photo that was changed in the dialog."""
         if version is None:
-            self.photo_versions.pop(recipe_id, None)
+            self.photos.pop(recipe_id, None)
         else:
-            self.photo_versions[recipe_id] = version
+            self.photos[recipe_id] = (version, key)
         self.update_recipe_containers()
+
+    def on_privacy_change(self, recipe_id: int) -> None:
+        """Names of private recipes are marked, in the list and in the open dialog."""
+        self.load_recipes()
+        self.open_recipe_overlay(recipe_id)
 
     def filter_recipes(self, query):
         """
@@ -487,7 +492,7 @@ class RecipesView:
             version_selector = self.create_version_selector(recipe_id, sorted_versions, selected_version)
 
         ingredients_controls = self.create_ingredients_list(recipe_data, self.recipe_total)
-        details = RecipeDetailsUI(self.page, recipe_id, recipe_title, self.on_photo_change)
+        details = RecipeDetailsUI(self.page, recipe_id, recipe_title, self.on_photo_change, self.on_privacy_change)
         details.load()
         nutrition = None
         # The stored values belong to the newest version.
@@ -579,7 +584,7 @@ class RecipesView:
                 ),
                 ft.Container(
                     content=Styles.build_explanation(
-                        "Here you can find every saved recipe, from all accounts.\n"
+                        "Here you can find every public recipe and, when you are logged in, your private ones.\n"
                         "Click on a recipe to view its details and ingredients."
                     ),
                     padding=10,

@@ -96,7 +96,7 @@ def test_recipes_appear_before_photos_and_calories_arrive(monkeypatch):
     view = recipes_view.RecipesView(SimpleNamespace(update=lambda: None, width=1200))  # type: ignore[arg-type]
     seen = []
     monkeypatch.setattr(recipes_view.Translation, "collect_product_dict", lambda raise_errors: {"COLA": 1})
-    monkeypatch.setattr(recipes_view.ProductDetailsManager, "photo_versions",
+    monkeypatch.setattr(recipes_view.ProductDetailsManager, "photos",
                         lambda: seen.append(len(view.recipes_row.controls)) or {})
     monkeypatch.setattr(recipes_view.ProductDetailsManager, "nutrition", lambda: {})
     view.load_recipes()
@@ -112,7 +112,7 @@ def test_failed_list_can_be_loaded_again(monkeypatch):
     view.load_recipes()
     button = view.recipes_row.controls[0].controls[1]  # type: ignore[attr-defined]
     monkeypatch.setattr(recipes_view.Translation, "collect_product_dict", lambda raise_errors: {"COLA": 1})
-    monkeypatch.setattr(recipes_view.ProductDetailsManager, "photo_versions", dict)
+    monkeypatch.setattr(recipes_view.ProductDetailsManager, "photos", dict)
     monkeypatch.setattr(recipes_view.ProductDetailsManager, "nutrition", dict)
     button.on_click(None)
     assert view.filtered_titles == ["COLA"]

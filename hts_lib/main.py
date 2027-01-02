@@ -153,7 +153,8 @@ def main(page: ft.Page):
         if route == "/account":
             from frontend.src.views.account_view import AccountView
 
-            show_view("/account", "Account", AccountView(page, on_change=route_change).build)
+            account_view = AccountView(page, on_change=route_change)
+            show_view("/account", "Account", account_view.build, account_view.load_reviews)
 
         elif route == "/about":
             from frontend.src.views.about_view import AboutView

@@ -12,8 +12,8 @@ Team project at the University of Tübingen by Katja Greiffenhagen, Jana Danner,
 
 | Page | What it does |
 |---|---|
-| **Recipe Generator** | Enter ingredients from most to least used. Fill in the percentages you know and leave the others empty. *Submit Product* estimates the unknown shares (mean ± variation) and draws a pie chart. The 🔍 icon shows USDA nutrition facts, *Nutrition of the whole recipe* adds them up. *Add Nutrition Label* takes the values printed on the package and estimates a recipe that matches them. Common German names are translated by a built-in glossary (offline); USDA is the only external data service. *Save* stores the recipe. *Search* loads the ingredients of a saved product. |
-| **Recipes** | Every saved product. Click a card to see its ingredients per 100 g or for any total amount. The account that saved a recipe can add a photo and a description, which everyone sees. Every card shows the calories per 100 g; recipes can be sorted by nutrition value and compared with each other. A version picker appears when the recipe was saved more than once. |
+| **Recipe Generator** | Enter ingredients from most to least used. Fill in the percentages you know and leave the others empty. *Load from barcode* fills in a packaged product with its name, ingredients and nutrition label from [Open Food Facts](https://world.openfoodfacts.org). *Submit Product* estimates the unknown shares (mean ± variation) and draws a pie chart. The 🔍 icon shows USDA nutrition facts, *Nutrition of the whole recipe* adds them up. *Add Nutrition Label* takes the values printed on the package and estimates a recipe that matches them. Common German names are translated by a built-in glossary (offline). *Save* stores the recipe, on request as a private one that only its owner sees. *Search* loads the ingredients of a saved product. |
+| **Recipes** | Every public product and your own private ones. Click a card to see its ingredients per 100 g or for any total amount. The account that saved a recipe can add a photo and a description and make it private or public. Others see a photo once a moderator has approved it. Every card shows the calories per 100 g; recipes can be sorted by nutrition value and compared with each other. A version picker appears when the recipe was saved more than once. |
 | **Statistics** | How the estimated share of each ingredient changed across saved versions of a product, or how one ingredient is used across all products. |
 | **About us** | The team and the project. |
 
@@ -35,13 +35,16 @@ Printed nutrition values make some of these recipes more likely than others: eac
 
 ## Accounts
 
-Everyone can read recipes. To save one, open **Log in** and create an account (user name and password, no e-mail, no password recovery). Only you can change the recipes you saved.
+Everyone can read public recipes. To save one, open **Log in** and create an account (user name and password, no e-mail, no password recovery). Only you can change the recipes you saved, and only you see the private ones.
+
+New photos wait for a review. Moderators find them on their *Account* page; the README of the API explains how to appoint one.
 
 ## Architecture
 
 ```
 GitHub Pages ─ static Flet web app (Python running in the browser via Pyodide)
    │
+   ├─▶ Open Food Facts (packaged products by barcode, no key needed)
    └─▶ HackTheSnackDB API (Spring Boot on Render) ─▶ PostgreSQL on Supabase
           products, ingredients, recipes, saved evaluations
           + nutrition facts ─▶ USDA FoodData Central
@@ -80,7 +83,7 @@ HackTheSnack/
 │       ├── recipe_generator.py     # chooses the exact solution or MCMC
 │       ├── algorithm/              # slice sampling of the valid recipes
 │       ├── glossary.py             # offline German → English ingredient names
-│       ├── data_base_manager/      # HackTheSnackDB REST client
+│       ├── data_base_manager/      # HackTheSnackDB REST client, Open Food Facts
 │       ├── nutrition_service.py    # USDA calls for desktop runs (the web uses the API)
 │       └── translation.py          # API responses -> UI data
 ├── test/                           # pytest suite (no network needed)
@@ -128,7 +131,7 @@ By default the app talks to the **production API** configured in `runtime-config
 USER_MANAGEMENT_BASE_URL=http://localhost:8087/user-management python main.py
 ```
 
-Nutrition facts on the desktop need `USDA_API_KEY` (free at https://fdc.nal.usda.gov/api-key-signup); it is the only key and the only external data service in the project. Common German ingredient names are translated by `backend/glossary.py` (offline); add missing ones there. Export the USDA key in your shell; keys are never committed to this repository.
+Nutrition facts on the desktop need `USDA_API_KEY` (free at https://fdc.nal.usda.gov/api-key-signup); it is the only key in the project. Common German ingredient names are translated by `backend/glossary.py` (offline); add missing ones there. Export the USDA key in your shell; keys are never committed to this repository.
 
 ### Test
 
@@ -172,6 +175,12 @@ The API and its database live in [HackTheSnackDB](https://github.com/danilomonge
 * API keys live only on the API's Render service or in your local environment; none are stored in this repository.
 * The browser only knows the public URL of the API, which allows cross-origin calls only from the GitHub Pages origin and localhost.
 * If the USDA key may have leaked, rotate it at USDA and update it on Render and in the repository secrets.
+
+---
+
+## Data sources
+
+Nutrition facts: USDA FoodData Central (public domain). Packaged products: [Open Food Facts](https://world.openfoodfacts.org), available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
 
 ---
 

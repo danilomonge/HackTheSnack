@@ -10,13 +10,14 @@ FAILED = "That did not work. Please try again in a moment."
 
 
 class RecipeDetailsUI:
-    """Photo and description at the top of a recipe; its owner can change them there."""
+    """Photo and description at the top of a recipe; its owner can change them and who sees the recipe."""
 
-    def __init__(self, page: ft.Page, recipe_id: int, title: str, on_photo_change=None):
+    def __init__(self, page: ft.Page, recipe_id: int, title: str, on_photo_change=None, on_privacy_change=None):
         self.page = page
         self.recipe_id = recipe_id
         self.title = title
         self.on_photo_change = on_photo_change
+        self.on_privacy_change = on_privacy_change
         self.details: dict = {}
         self.editing = False
         self.message = ""
@@ -39,7 +40,7 @@ class RecipeDetailsUI:
         if version is not None:
             controls.append(
                 ft.Image(
-                    src=ProductDetailsManager.photo_url(self.recipe_id, version),
+                    src=ProductDetailsManager.photo_url(self.recipe_id, version, self.details.get("photoKey")),
                     height=220,
                     fit=ft.ImageFit.CONTAIN,
                     border_radius=Styles.BORDER_RADIUS,
@@ -47,6 +48,10 @@ class RecipeDetailsUI:
                     error_content=ft.Text("The photo could not be loaded.", color=Styles.TEXT_COLOR),
                 )
             )
+        if self.details.get("photoPending"):
+            controls.append(self._note("Only you can see this photo until it has been reviewed."))
+        if self.details.get("private"):
+            controls.append(self._note("Private recipe: only you can see it."))
         if self.editing:
             controls += self._editor(description)
         elif description:
@@ -65,7 +70,16 @@ class RecipeDetailsUI:
         ]
         if has_photo:
             buttons.insert(1, self._button("Remove photo", ft.Icons.DELETE_OUTLINE, self.remove_photo))
+        if "private" in self.details:
+            if self.details["private"]:
+                buttons.append(self._button("Make public", ft.Icons.PUBLIC, self.toggle_privacy))
+            else:
+                buttons.append(self._button("Make private", ft.Icons.LOCK_OUTLINE, self.toggle_privacy))
         return ft.Row(buttons, wrap=True, spacing=6, run_spacing=0)
+
+    @staticmethod
+    def _note(text: str) -> ft.Text:
+        return ft.Text(text, color=Styles.TEXT_COLOR, size=14, italic=True)
 
     @staticmethod
     def _button(text: str, icon, on_click) -> ft.TextButton:
@@ -134,6 +148,24 @@ class RecipeDetailsUI:
         self.editing = False
         self._show()
 
+    # ------------------------------------------------------------------ privacy
+
+    def toggle_privacy(self, e=None) -> None:
+        private = not self.details.get("private")
+        try:
+            response = ProductDetailsManager.set_private(self.recipe_id, private)
+            if response.status_code == 409:
+                self._show("There is already another public recipe with this name.")
+                return
+            response.raise_for_status()
+        except Exception as ex:
+            self._show(self._reason(ex))
+            return
+        self.load()
+        self._show()
+        if self.on_privacy_change:
+            self.on_privacy_change(self.recipe_id)
+
     # -------------------------------------------------------------------- photo
 
     def _picker(self) -> ft.FilePicker:
@@ -192,4 +224,4 @@ class RecipeDetailsUI:
             return
         self._show()
         if self.on_photo_change:
-            self.on_photo_change(self.recipe_id, self.details.get("photoVersion"))
+            self.on_photo_change(self.recipe_id, self.details.get("photoVersion"), self.details.get("photoKey"))

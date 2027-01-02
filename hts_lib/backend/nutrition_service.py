@@ -6,7 +6,8 @@ not contain that key, so it asks the HackTheSnackDB API (``/api/nutrition``),
 which implements the same rules server-side (the hand-checked generic food, otherwise
 exact branded matches, otherwise the generic food of the same name, median of every nutrient). Keep both in sync.
 
-USDA is the only external data service of the project.
+USDA is the only source of nutrition facts; packaged products come from Open Food Facts
+(``data_base_manager/open_food_facts.py``).
 """
 
 from __future__ import annotations

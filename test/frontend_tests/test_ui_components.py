@@ -170,7 +170,7 @@ def test_save_reports_success_and_stays_disabled(monkeypatch):
         def json():
             return {"data": {"productId": 7, "ingredientIds": [1, 2], "recipeIds": [10, 11]}}
 
-    def fake_save(name, result_dict):
+    def fake_save(name, result_dict, private=False):
         saved["name"] = name
         saved["ingredients"] = list(result_dict)
         return Created()

@@ -210,7 +210,7 @@ class StatisticsView:
 
         # Group data by product
         for item in data.get("data", []):
-            product_name = item["productName"]
+            product_name = Translation.product_label(item["productName"], item.get("productPrivate"))
             date = item["evaluationDate"]
             percentage = item["ingredientMeanPercentage"]
 

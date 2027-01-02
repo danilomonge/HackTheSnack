@@ -27,7 +27,7 @@ def api(monkeypatch):
     monkeypatch.setattr(ProductDetailsManager, "find", staticmethod(lambda id_: dict(state.details)))
     monkeypatch.setattr(ProductDetailsManager, "describe", staticmethod(lambda id_, text: state.calls.append(text)))
     monkeypatch.setattr(ProductDetailsManager, "upload_url", staticmethod(lambda id_: "http://api.test/ticket"))
-    monkeypatch.setattr(ProductDetailsManager, "photo_url", staticmethod(lambda id_, v: f"photo-{id_}-{v}"))
+    monkeypatch.setattr(ProductDetailsManager, "photo_url", staticmethod(lambda id_, v, key=None: f"photo-{id_}-{v}" + (f"-{key}" if key else "")))
     return state
 
 
@@ -81,7 +81,7 @@ def test_a_failed_save_keeps_the_text(api, monkeypatch):
 
 def test_a_photo_is_uploaded_and_shown_in_the_list(api):
     changes = []
-    ui = opened(lambda id_, version: changes.append((id_, version)))
+    ui = opened(lambda id_, version, key: changes.append((id_, version)))
     uploads = []
     ui._picker().upload = uploads.extend
     ui.on_photo_chosen(SimpleNamespace(files=[SimpleNamespace(name="a.jpg", size=5, id=1)]))
@@ -113,18 +113,44 @@ def test_cards_show_the_photo_or_the_general_picture(api):
     assert view.card_image("SPREAD").src == "recipe_img.webp"
 
 
-def test_only_details_are_requested_with_the_login(monkeypatch):
+def test_reads_tell_the_api_who_asks(monkeypatch):
     seen = []
 
     def fake_get(url, params=None, timeout=None, headers=None):
         seen.append(headers)
-        return SimpleNamespace(raise_for_status=lambda: None, json=lambda: {"data": {"5": 2}})
+        return SimpleNamespace(raise_for_status=lambda: None, json=lambda: {"data": {"5": 2, "6": 1}, "keys": {"6": "k"}})
 
     monkeypatch.setattr(api_client.httpx, "get", fake_get)
+    assert ProductDetailsManager.photos() == {5: (2, None), 6: (1, "k")}
     session.start("secret", "maria")
     try:
-        assert ProductDetailsManager.photo_versions() == {5: 2}
         ProductDetailsManager.find(5)
     finally:
         session.clear()
     assert seen == [None, {"Authorization": "Bearer secret"}]
+
+
+def test_a_photo_that_waits_for_review_is_marked_for_its_owner(api):
+    api.details.update(photoVersion=1, photoPending=True, photoKey="k", private=False)
+    shown = list(texts(opened().column))
+    assert "photo-7-1-k" in shown and any("until it has been reviewed" in str(text) for text in shown)
+    assert "Make private" in shown
+
+
+def test_the_owner_changes_who_sees_the_recipe(api, monkeypatch):
+    api.details["private"] = True
+    status, reloaded = [409], []
+
+    def set_private(id_, private):
+        if status[0] == 204:
+            api.details["private"] = private
+        return SimpleNamespace(status_code=status[0], raise_for_status=lambda: None)
+
+    monkeypatch.setattr(ProductDetailsManager, "set_private", staticmethod(set_private))
+    ui = RecipeDetailsUI(Page(), 7, "SPREAD", None, reloaded.append)
+    ui.load()
+    ui.toggle_privacy()
+    assert "another public recipe" in ui.message and "Make public" in texts(ui.column) and reloaded == []
+    status[0] = 204
+    ui.toggle_privacy()
+    assert "Make private" in texts(ui.column) and reloaded == [7]
