@@ -218,3 +218,19 @@ def test_warm_up_targets_ping_each_service_once():
         "https://proxy.test/health",
     ]
     assert api_client.warm_up_targets(api, "") == [api + "/actuator/health"]
+
+
+def test_private_products_are_marked(monkeypatch):
+    """A private product may have the same name as somebody else's public one."""
+    items = [{"name": "COLA", "id": 1, "private": False}, {"name": "COLA", "id": 2, "private": True}]
+    monkeypatch.setattr(api_client.httpx, "get", lambda *args, **kwargs: FakeApi._response(200, items))
+    assert Translation.collect_product_dict() == {"COLA": 1, "COLA (private)": 2}
+
+
+def test_only_private_recipes_are_saved_as_such(monkeypatch):
+    sent = []
+    monkeypatch.setattr(api_client, "post", lambda path, payload: sent.append(payload))
+    result = {"Salt": {"mean": 100.0, "variation": 0.0}}
+    RecipeManager.save("A", result)
+    RecipeManager.save("A", result, private=True)
+    assert "private" not in sent[0] and sent[1]["private"] is True

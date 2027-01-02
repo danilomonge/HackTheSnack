@@ -36,11 +36,9 @@ def _auth_headers() -> dict:
     return {"Authorization": f"Bearer {session.token()}"} if session.token() else {}
 
 
-def get(
-    path: str, params: dict | None = None, timeout: float = REQUEST_TIMEOUT, login: bool = False
-) -> httpx.Response:
-    """``login``: tell the API who asks, for answers that depend on it."""
-    if login and session.token():
+def get(path: str, params: dict | None = None, timeout: float = REQUEST_TIMEOUT) -> httpx.Response:
+    """Tells the API who asks: private products are only in the answers for their owner."""
+    if session.token():
         return httpx.get(url(path), params=params, headers=_auth_headers(), timeout=timeout)
     return httpx.get(url(path), params=params, timeout=timeout)
 

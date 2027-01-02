@@ -44,6 +44,10 @@ class Translation:
         return ingredients, ingredient_ids
 
     @staticmethod
+    def product_label(name: str, private: bool | None) -> str:
+        return f"{name} (private)" if private else name
+
+    @staticmethod
     def collect_product_dict(raise_errors: bool = False) -> dict[str, int]:
         """
         Fetches all products.
@@ -52,7 +56,8 @@ class Translation:
             raise_errors: re-raise connection/HTTP errors instead of returning {}.
 
         Returns:
-            dict[str, int]: product name -> product id ({} if none or on error).
+            dict[str, int]: product name -> product id ({} if none or on error). Names of
+            private products are marked: a public one may have the same name.
         """
         try:
             product_dict = {}
@@ -65,7 +70,7 @@ class Translation:
                     product_name = result.get("name")
                     product_id = result.get("id")
                     if product_name is not None and product_id is not None:
-                        product_dict[product_name] = product_id
+                        product_dict[Translation.product_label(product_name, result.get("private"))] = product_id
                 if len(items) < ProductManager.PAGE_SIZE:
                     break
             return product_dict

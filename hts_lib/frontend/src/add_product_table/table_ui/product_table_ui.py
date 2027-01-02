@@ -71,6 +71,26 @@ class ProductTableUI:
             icon=ft.Icons.SAVE,
         )
 
+        self.barcode = ft.TextField(
+            label="Barcode (optional)",
+            width=300,
+            hint_text="e.g. 3017620422003",
+            keyboard_type=ft.KeyboardType.NUMBER,
+            on_submit=self.on_barcode_click,
+            **style
+        )
+        self.barcode_button = Styles.build_button(
+            text="Load from barcode",
+            on_click=self.on_barcode_click,
+            icon=ft.Icons.QR_CODE_SCANNER,
+        )
+
+        self.private = ft.Checkbox(
+            label="Private recipe, only visible to me",
+            label_style=ft.TextStyle(color=Styles.TEXT_COLOR),
+            active_color=Styles.TEXT_COLOR,
+        )
+
         self.feedback = ft.Text(
             value="",
             color=Styles.RED_COLOR,
@@ -98,6 +118,7 @@ class ProductTableUI:
         self.is_busy = True
         self.loading_indicator.visible = True
         self.search_button.disabled = True
+        self.barcode_button.disabled = True
         self.update_save_button_state(enabled=False)
         self._set_feedback(message, Styles.TEXT_COLOR)
         self.page.update()
@@ -106,6 +127,7 @@ class ProductTableUI:
         self.is_busy = False
         self.loading_indicator.visible = False
         self.search_button.disabled = False
+        self.barcode_button.disabled = False
         self.page.update()
 
     # ------------------------------------------------------------------ actions
@@ -164,6 +186,31 @@ class ProductTableUI:
         self._set_feedback("Product found. Only the account that created it can save a new version.", Styles.GREEN_COLOR)
         self.page.update()
 
+    def on_barcode_click(self, e=None):
+        """
+        Fills in the product with this barcode (Open Food Facts).
+        """
+        if self.is_busy:
+            return
+        from frontend.src.product_action_handler import ProductActionHandler
+
+        self.result_text.value = ""
+        self._start_busy("Looking up the barcode…")
+        try:
+            filled = ProductActionHandler.handle_barcode(
+                self.barcode, self.product_name, self.ingredient_manager, self.nutrition_label, self.result_text
+            )
+        finally:
+            self._stop_busy()
+        self.feedback.value = ""  # the outcome is shown next to the barcode
+        if filled:
+            # The recipe shown so far belongs to the previous ingredients.
+            self.result_dict = {}
+            RecipeResultUI.clear_current_result(self.page)
+        self.is_submitted = bool(self.result_dict) and not filled and self.is_submitted
+        self.update_save_button_state(enabled=self.is_submitted)
+        self.page.update()
+
     def on_add_click(self):
         """
         Adds a new, empty ingredient row.
@@ -177,6 +224,8 @@ class ProductTableUI:
         """
         self.ingredient_manager.clear_all()
         self.nutrition_label.clear()
+        self.barcode.value = ""
+        self.result_text.value = ""
         self.result_dict = {}
         self.product_id = 0
         self.feedback.value = ""
@@ -229,7 +278,7 @@ class ProductTableUI:
         self._start_busy("Saving… The database may need up to a minute to wake up.")
         try:
             success, message = ProductActionHandler.handle_save_new_recipe(
-                self.product_name, self.result_dict, self.store_submission_results
+                self.product_name, self.result_dict, self.store_submission_results, bool(self.private.value)
             )
         finally:
             self._stop_busy()
@@ -262,6 +311,10 @@ class ProductTableUI:
     def copy_from(self, other: "ProductTableUI") -> None:
         """Takes over everything typed and generated in ``other`` (same page, new layout)."""
         self.product_name.value = other.product_name.value
+        self.barcode.value = other.barcode.value
+        self.private.value = other.private.value
+        self.result_text.value, self.result_text.color = other.result_text.value, other.result_text.color
+        self.result_text.size, self.result_text.text_align = other.result_text.size, other.result_text.text_align
         for old_row in other.ingredient_manager.ingredients:
             self.ingredient_manager.add_ingredient_row(self.page)
             new_row = self.ingredient_manager.ingredients[-1]
@@ -312,6 +365,7 @@ class ProductTableUI:
         if compact:
             # Phones: the field takes the full width, Search / Save wrap below it.
             self.product_name.width = Styles.fit_width(self.page, 420, margin=48)
+            self.barcode.width = self.product_name.width
         return ft.Container(
             content=ft.Column(
                 [
@@ -333,6 +387,14 @@ class ProductTableUI:
                             wrap=compact,
                         ),
                         alignment=ft.alignment.center,
+                    ),
+                    ft.Row([self.private], alignment=ft.MainAxisAlignment.CENTER),
+                    ft.Row(
+                        [self.barcode, self.barcode_button],
+                        alignment=ft.MainAxisAlignment.CENTER,
+                        spacing=10,
+                        run_spacing=10,
+                        wrap=True,
                     ),
                     ft.Container(
                         content=self.result_text,

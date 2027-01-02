@@ -74,6 +74,13 @@ class NutritionLabelUI:
             field.value = ""
             field.error_text = None
 
+    def fill(self, values: dict[str, float]) -> None:
+        """Replaces the values, given by the key of their field, and shows them if there are any."""
+        self.clear()
+        for key, value in values.items():
+            self.fields[key].value = f"{value:g}"
+        self.show(bool(values))
+
     def copy_from(self, other: "NutritionLabelUI") -> None:
         for key, field in self.fields.items():
             field.value = other.fields[key].value
